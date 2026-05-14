@@ -243,7 +243,7 @@ class AsyncDatabase:
                 guild_id INTEGER NOT NULL,
                 panel_channel_id INTEGER NOT NULL,
                 category_id INTEGER,
-                channel_name TEXT DEFAULT '{username}\'s Channel',
+                channel_name TEXT DEFAULT '{username}''s Channel',
                 max_channels INTEGER DEFAULT 0,
                 required_roles TEXT DEFAULT '[]',
                 forbidden_roles TEXT DEFAULT '[]',
