@@ -72,6 +72,19 @@ class AkaBot(commands.Bot):
                 type=discord.ActivityType.watching, name=f"{len(self.guilds)} servers | /help"
             )
         )
+        for guild in self.guilds:
+            await self.db.ensure_guild(guild.id)
+            self.tree.copy_global_to(guild=guild)
+            try:
+                await self.tree.sync(guild=guild)
+                logger.info(f"Slash commands synced to guild: {guild.name}")
+            except Exception as e:
+                logger.warning(f"Could not sync to guild {guild.name}: {e}")
+
+    async def on_message(self, message: discord.Message):
+        if message.author.bot:
+            return
+        await self.process_commands(message)
 
     async def on_guild_join(self, guild: discord.Guild):
         await self.db.ensure_guild(guild.id)
