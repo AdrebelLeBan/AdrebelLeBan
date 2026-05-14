@@ -1,0 +1,1 @@
+# AkaBot cogs package
