@@ -30,6 +30,7 @@ COGS = [
     "bot.cogs.rolemenu",
     "bot.cogs.games",
     "bot.cogs.embed_editor",
+    "bot.cogs.help",
 ]
 
 
