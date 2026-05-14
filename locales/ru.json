@@ -25,5 +25,13 @@
   "ticket_created": "Тикет {id} создан: {channel}",
   "ticket_closed": "Тикет закрыт.",
   "modmail_opened": "Модмейл открыт.",
-  "modmail_closed": "Модмейл закрыт."
+  "modmail_closed": "Модмейл закрыт.",
+  "hidden": "Salon {channel} caché.",
+  "unhidden": "Salon {channel} révélé.",
+  "spam_detected": "Spam détecté et supprimé.",
+  "ticket_transcript": "Transcription générée.",
+  "giveaway_winner": "Félicitations {winner} !",
+  "giveaway_no_entries": "Aucun participant.",
+  "invite_reward": "🎁 Vous avez reçu le rôle {role} pour {count} invitations !",
+  "not_in_guild": "Vous devez être dans un serveur."
 }
