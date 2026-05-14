@@ -184,27 +184,31 @@ class AntiSpam(commands.Cog):
             return await ctx.send(embed=EmbedBuilder.error(description=f"Paramètre inconnu: `{setting}`"))
         await ctx.send(embed=EmbedBuilder.success(description=f"`{setting}` → `{value}`"))
 
-    @antispam.command(name="ignore", description="Ignorer un salon ou rôle")
+    @antispam.command(name="ignore-channel", description="Ignorer un salon pour l'antispam")
     @commands.has_permissions(manage_guild=True)
-    @app_commands.describe(target="Salon ou rôle à ignorer")
-    async def antispam_ignore(self, ctx: commands.Context, target: discord.abc.GuildChannel | discord.Role):
+    @app_commands.describe(channel="Salon à ignorer")
+    async def antispam_ignore_channel(self, ctx: commands.Context, channel: discord.TextChannel):
         cfg = await self._get_config(ctx.guild.id)
-        if isinstance(target, discord.abc.GuildChannel):
-            lst = json.loads(cfg["ignored_channels"] or "[]")
-            if target.id not in lst:
-                lst.append(target.id)
-                await self.bot.db.update_antispam_config(ctx.guild.id, ignored_channels=json.dumps(lst))
-                await ctx.send(embed=EmbedBuilder.success(description=f"{target.mention} ignoré par l'antispam."))
-            else:
-                await ctx.send(embed=EmbedBuilder.info(description="Déjà ignoré."))
+        lst = json.loads(cfg["ignored_channels"] or "[]")
+        if channel.id not in lst:
+            lst.append(channel.id)
+            await self.bot.db.update_antispam_config(ctx.guild.id, ignored_channels=json.dumps(lst))
+            await ctx.send(embed=EmbedBuilder.success(description=f"{channel.mention} ignoré par l'antispam."))
         else:
-            lst = json.loads(cfg["ignored_roles"] or "[]")
-            if target.id not in lst:
-                lst.append(target.id)
-                await self.bot.db.update_antispam_config(ctx.guild.id, ignored_roles=json.dumps(lst))
-                await ctx.send(embed=EmbedBuilder.success(description=f"{target.mention} ignoré par l'antispam."))
-            else:
-                await ctx.send(embed=EmbedBuilder.info(description="Déjà ignoré."))
+            await ctx.send(embed=EmbedBuilder.info(description="Déjà ignoré."))
+
+    @antispam.command(name="ignore-role", description="Ignorer un rôle pour l'antispam")
+    @commands.has_permissions(manage_guild=True)
+    @app_commands.describe(role="Rôle à ignorer")
+    async def antispam_ignore_role(self, ctx: commands.Context, role: discord.Role):
+        cfg = await self._get_config(ctx.guild.id)
+        lst = json.loads(cfg["ignored_roles"] or "[]")
+        if role.id not in lst:
+            lst.append(role.id)
+            await self.bot.db.update_antispam_config(ctx.guild.id, ignored_roles=json.dumps(lst))
+            await ctx.send(embed=EmbedBuilder.success(description=f"{role.mention} ignoré par l'antispam."))
+        else:
+            await ctx.send(embed=EmbedBuilder.info(description="Déjà ignoré."))
 
     @antispam.command(name="status", description="Voir la configuration antispam")
     @commands.has_permissions(manage_guild=True)
