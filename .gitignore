@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+
+# Virtual environments
+.env
+.venv
+venv/
+env/
+
+# Project data
+data/*.db
+data/*.log
+data/*.json
+!data/.gitkeep
+
+# IDE
+.idea/
+.vscode/
+*.sw?
