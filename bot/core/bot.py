@@ -31,6 +31,7 @@ COGS = [
     "bot.cogs.games",
     "bot.cogs.embed_editor",
     "bot.cogs.help",
+    "bot.cogs.channel_organizer",
 ]
 
 
