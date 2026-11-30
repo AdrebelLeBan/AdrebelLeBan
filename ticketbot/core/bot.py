@@ -45,13 +45,32 @@ class TicketBot(commands.Bot):
         from web.server import start_web
         self.web_runner = await start_web(self)
 
-        if config.DEV_GUILD_ID:
-            guild = discord.Object(config.DEV_GUILD_ID)
-            self.tree.copy_global_to(guild=guild)
-            await self.tree.sync(guild=guild)
-        else:
-            await self.tree.sync()
+        await self.sync_commands()
+
+    async def sync_commands(self) -> bool:
+        """Register the slash commands. A failure is logged but never stops the bot."""
+        try:
+            if config.DEV_GUILD_ID:
+                guild = discord.Object(config.DEV_GUILD_ID)
+                self.tree.copy_global_to(guild=guild)
+                await self.tree.sync(guild=guild)
+            else:
+                await self.tree.sync()
+        except discord.Forbidden:
+            if config.DEV_GUILD_ID:
+                log.error(
+                    "Synchronisation refusée (50001 Missing Access) pour DEV_GUILD_ID=%s : ce n'est pas l'ID d'un "
+                    "serveur où le bot est présent, ou le bot a été invité sans le scope « applications.commands ». "
+                    "Vide DEV_GUILD_ID dans le .env, ou invite le bot avec les scopes « bot » + « applications.commands ». "
+                    "Les slash commands ne sont PAS à jour.", config.DEV_GUILD_ID)
+            else:
+                log.error("Synchronisation globale refusée (403) : vérifie le token et le Client ID dans le .env.")
+            return False
+        except discord.HTTPException as exc:
+            log.error("Synchronisation des slash commands impossible : %s", exc)
+            return False
         log.info("Slash commands synchronisées")
+        return True
 
     async def on_ready(self) -> None:
         log.info("Connecté en tant que %s (%s) sur %d serveur(s)", self.user, self.user.id, len(self.guilds))
