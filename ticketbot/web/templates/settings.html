@@ -40,6 +40,27 @@
   {% endfor %}
   </div>
 </div>
+<div class="card"><h3>🔁 Traduction automatique</h3>
+  <small class="muted">Chaque message d'un ticket reçoit en réponse sa traduction (carte Components V2) : membre → langue du staff, staff → langue du ticket.
+  Les mentions, liens, emojis et blocs de code ne sont jamais modifiés. Les modifications de message mettent la traduction à jour, et la raison de fermeture est traduite dans le MP.
+  Le staff peut désactiver la traduction d'un ticket avec <code>/ticket translate</code>.</small>
+  {% if engine %}<p>Moteur : <span class="badge open">{{ engine }}</span> · caractères traduits aujourd'hui : <b>{{ usage_today }}</b>{% if s.translation_daily_char_limit %} / {{ s.translation_daily_char_limit }}{% endif %}</p>
+  {% else %}<div class="flash err" style="margin:10px 0">Aucun moteur de traduction n'est configuré : le propriétaire du bot doit renseigner <code>TRANSLATION_PROVIDER</code> dans le fichier <code>.env</code> (Claude, DeepL ou LibreTranslate).</div>{% endif %}
+  <div class="toggles">
+    {{ toggle("translation_enabled", s.translation_enabled, "Activer la traduction automatique") }}
+    {{ toggle("translation_only_if_different", s.translation_only_if_different, "Seulement si la langue du ticket ≠ langue du staff", "Évite des appels inutiles pour les tickets déjà dans la langue du staff.") }}
+    {{ toggle("translate_member_to_staff", s.translate_member_to_staff, "Traduire les messages des membres pour le staff") }}
+    {{ toggle("translate_staff_to_member", s.translate_staff_to_member, "Traduire les messages du staff pour le membre") }}
+  </div>
+  <div class="grid three" style="margin-top:10px">
+    <div class="field"><label>Langue du staff</label><select name="staff_language">
+      {% for code, (flag, name) in languages.items() %}<option value="{{ code }}" {{ 'selected' if code == s.staff_language }}>{{ flag }} {{ name }}</option>{% endfor %}
+    </select></div>
+    <div class="field"><label>Préfixe « ne pas traduire »</label><input name="translation_ignore_prefix" maxlength="10" value="{{ s.translation_ignore_prefix }}"><small>Ex : <code>!nt Message interne</code></small></div>
+    <div class="field"><label>Lettres minimum</label><input type="number" min="1" max="100" name="translation_min_chars" value="{{ s.translation_min_chars }}"><small>Ignore « ok », « 👍 »…</small></div>
+    <div class="field"><label>Limite quotidienne (caractères)</label><input type="number" min="0" name="translation_daily_char_limit" value="{{ s.translation_daily_char_limit }}"><small>0 = illimité. Protège ta facture d'API.</small></div>
+  </div>
+</div>
 <div class="card"><h3>🎫 Tickets</h3>
   <div class="grid three">
     <div class="field"><label>Tickets ouverts max / membre</label><input type="number" name="max_open_tickets" min="0" max="50" value="{{ s.max_open_tickets }}"><small>0 = illimité</small></div>

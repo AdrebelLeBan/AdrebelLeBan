@@ -273,6 +273,14 @@ def rating_view(ticket: dict, text: str, settings: dict) -> ui.LayoutView:
     return _view(ui.Container(ui.TextDisplay(f"### {title}\n{text}"), row, accent_colour=COLOR_WARN))
 
 
+def translation_view(text: str, source: Optional[str], target: str, settings: dict) -> ui.LayoutView:
+    """Compact Components V2 card posted as a reply under the translated message."""
+    src = LANGUAGES.get(source or "", ("🏳️", (source or "?").upper()))[0]
+    dst = LANGUAGES.get(target, ("🏳️", target))[0]
+    header = f"-# 🌐 {src} → {dst} · {i18n.t(settings, target, 'auto_translation')}"
+    return _view(ui.Container(ui.TextDisplay(f"{header}\n{text}"[:3900]), accent_colour=COLOR_MUTED))
+
+
 def blacklist_card(entry: dict, user: discord.abc.User | None, title: str, color: int = COLOR_ERR,
                    history_count: Optional[int] = None) -> ui.LayoutView:
     lines = [

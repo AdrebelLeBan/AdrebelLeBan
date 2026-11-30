@@ -18,6 +18,7 @@ Toute la configuration se fait depuis une **interface web** (connexion Discord O
 | **Réouverture** | Bouton « Réouvrir » dans l'archive et `/reopen`, **réservés aux admins**. Le salon reprend sa catégorie et ses permissions d'origine |
 | **Blacklist** | Stockée en base, **sans rôle**. Temporaire (`30m`, `12h`, `7j`, `2w`, `1mo`) ou définitive (`perm`), **raison obligatoire**, historique complet, levée avec raison, expiration automatique, MP au membre, logs. Accessible par `/blacklist`, clic droit sur un membre (« Blacklist tickets ») ou le dashboard |
 | **🌐 Multilingue** | 6 langues intégrées (🇫🇷 🇬🇧 🇪🇸 🇩🇪 🇮🇹 🇵🇹). **Chaque ticket a sa langue** : formulaire, accueil, boutons, notifications, demande de fermeture, MP, note et transcription. Voir la section dédiée |
+| **🔁 Traduction automatique** | Chaque message est traduit en direct entre le membre et le staff (Claude, DeepL ou LibreTranslate), avec les mentions, liens et le code préservés. Voir la section dédiée |
 | **Gestion** | `/ticket add/remove/rename/priority/move/info/delete/transcript`, priorités (🟢🔵🟠🔴) |
 | **Automatisations** | Avertissement puis fermeture automatique en cas d'inactivité, suppression des archives après N jours (optionnelle), limite de tickets ouverts par membre |
 | **Satisfaction** | Note de 1 à 5 ⭐ demandée en MP après la fermeture, avec moyenne par membre du staff |
@@ -72,6 +73,33 @@ Pour l'activer : **Dashboard › Paramètres › Langues**. Coche les langues pr
 - La variable `{lang}` est disponible dans le nom des salons (par ex. `{lang}-{type}-{number}`), et les statistiques sont réparties par langue.
 - **Ajouter une langue** : ajoute-la dans `LANGUAGES` et `STRINGS` de `core/i18n.py`. Un test vérifie que toutes les clés et toutes les variables sont présentes.
 
+## 🔁 Traduction automatique
+
+Le membre écrit dans sa langue et le staff dans la sienne. Sous chaque message, le bot répond avec une petite carte Components V2 `🌐 🇬🇧 → 🇫🇷 · Traduction automatique` qui contient la traduction.
+
+- **Sens** : un message de membre est traduit vers la **langue du staff** (réglage du dashboard), un message du staff vers la **langue du ticket**. La langue source est détectée automatiquement.
+- **Sans risque pour la mise en forme** : les mentions, salons, rôles, emojis personnalisés, timestamps, liens et blocs de code sont remplacés par des balises avant la traduction, puis restaurés. Les pings et le code ne sont donc jamais modifiés, et une mention perdue par le moteur est rajoutée à la fin.
+- **Messages modifiés** : quand le message d'origine est modifié, sa traduction est mise à jour.
+- **Fermeture** : la raison écrite par le staff est traduite dans le MP envoyé au membre. Les logs gardent la version d'origine.
+- **Transcription** : les traductions y apparaissent sous chaque message.
+- **Maîtrise des coûts** :
+  - pas de traduction si le ticket est déjà dans la langue du staff (option) ;
+  - les messages trop courts (« ok », 👍) sont ignorés, ainsi que ceux qui commencent par le préfixe `!nt` (note interne) ;
+  - cache des traductions récentes ;
+  - limite quotidienne de caractères par serveur (le compteur est remis à zéro au redémarrage du bot) ;
+  - `/ticket translate false` pour un ticket précis.
+- **Fiabilité** : une erreur du moteur ne bloque jamais le bot. Le message reste simplement sans traduction, et l'erreur est écrite dans les logs.
+
+**Choisir le moteur** (dans `.env`, par le propriétaire du bot ; les clés ne passent jamais par le dashboard) :
+
+| `TRANSLATION_PROVIDER` | Variables | Notes |
+|---|---|---|
+| `anthropic` | `ANTHROPIC_API_KEY`, `TRANSLATION_MODEL` (par défaut `claude-opus-5-5`) | SDK officiel `anthropic`. Réponse JSON structurée (langue détectée et traduction), effort `low`, consignes qui empêchent le texte du membre d'agir comme une instruction. Avec Opus 5.5, Sonnet 5.5 et Fable, un *fallback* serveur reprend automatiquement la requête si un filtre de sécurité la refuse. `TRANSLATION_MODEL` accepte n'importe quel modèle Claude (par ex. `claude-sonnet-5-5` ou `claude-haiku-5-5`, moins chers) |
+| `deepl` | `DEEPL_API_KEY` | Une clé gratuite (qui finit par `:fx`) utilise automatiquement l'API Free. Balises protégées en mode XML |
+| `libretranslate` | `LIBRETRANSLATE_URL`, `LIBRETRANSLATE_API_KEY` (optionnelle) | Open source et auto-hébergeable (`docker run -p 5000:5000 libretranslate/libretranslate`) |
+
+Ensuite, chaque serveur active et règle la traduction dans **Dashboard › Paramètres › Traduction automatique** : langue du staff, sens de traduction, préfixe, nombre minimum de lettres, limite quotidienne. Cette page affiche aussi le moteur actif et la consommation du jour.
+
 ## 🧾 Commandes
 
 | Commande | Qui | Rôle |
@@ -82,6 +110,7 @@ Pour l'activer : **Dashboard › Paramètres › Langues**. Coche les langues pr
 | `/reopen` | Admin | Réouvrir un ticket archivé |
 | `/ticket add·remove·rename·transfer·priority·move·info` | Staff | Gestion du ticket courant |
 | `/ticket language <langue>` | Staff | Changer la langue du ticket (messages et staff de langue) |
+| `/ticket translate <actif>` | Staff | Activer ou désactiver la traduction automatique dans ce ticket |
 | `/ticket delete` · `/ticket transcript` | Admin | Suppression définitive, obtention de la transcription |
 | `/blacklist add <membre> <durée> <raison>` | Staff | Sanctionner (temporaire ou `perm`) |
 | `/blacklist remove <membre> <raison>` · `info` · `list` | Staff | Lever une sanction, voir l'historique ou la liste |
@@ -120,7 +149,7 @@ Idées tirées des fonctionnalités de projets open source connus ([discord-tick
 2. **Tickets en threads privés** au lieu de salons : pas de limite de 50 par catégorie, plus léger.
 3. **Ticket par MP (modmail)** : le membre écrit au bot et la conversation est relayée dans un salon.
 4. **Mode anonyme du staff** : les réponses partent sous le nom « Support » via un webhook.
-5. **Traduction automatique** des messages entre le membre et le staff, quand ils ne parlent pas la même langue (via une API de traduction ou un LLM).
+5. **Langue par membre du staff** : traduire vers la langue de chaque membre du staff (via sa locale Discord) plutôt que vers une langue unique.
 6. **Questionnaire de sortie** plus riche (modal avec commentaire libre en plus des étoiles).
 7. **Rappel au membre** quand le staff répond pendant qu'il est hors-ligne (MP « Tu as une réponse dans ton ticket »).
 

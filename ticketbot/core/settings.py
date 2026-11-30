@@ -25,6 +25,15 @@ DEFAULT_SETTINGS: dict = {
     "auto_detect_language": True,  # use the member's Discord language when it is enabled
     "language_selector": True,     # 🌐 select menu on panels (when 2+ languages)
     "language_role_ids": {},       # {"en": [role ids]} staff added + pinged for tickets in that language
+    # Automatic translation (engine configured in .env by the bot owner)
+    "translation_enabled": False,
+    "staff_language": "fr",                # language the staff reads and writes
+    "translate_member_to_staff": True,     # member messages -> staff language
+    "translate_staff_to_member": True,     # staff messages -> ticket language
+    "translation_only_if_different": True,  # skip tickets already in the staff language
+    "translation_ignore_prefix": "!nt",    # messages starting with this are never translated
+    "translation_min_chars": 3,            # minimum number of letters
+    "translation_daily_char_limit": 0,     # 0 = unlimited (protects your API bill)
     # Behaviour
     "max_open_tickets": 1,
     "channel_name_template": "{type}-{number}",
@@ -61,6 +70,8 @@ def merge_settings(stored: dict | None) -> dict:
     langs = [code for code in result["languages"] if code in LANGUAGES] or ["fr"]
     if result["default_language"] not in LANGUAGES:
         result["default_language"] = langs[0]
+    if result["staff_language"] not in LANGUAGES:
+        result["staff_language"] = result["default_language"]
     if result["default_language"] not in langs:
         langs.insert(0, result["default_language"])
     result["languages"] = langs

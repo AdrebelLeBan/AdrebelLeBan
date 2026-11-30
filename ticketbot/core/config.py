@@ -23,6 +23,12 @@ class Config:
     OWNER_IDS = _ids(os.getenv("OWNER_IDS", ""))
     DEV_GUILD_ID = int(os.getenv("DEV_GUILD_ID") or 0) or None
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
+    # Automatic translation engine: anthropic | deepl | libretranslate (empty = disabled)
+    TRANSLATION_PROVIDER = os.getenv("TRANSLATION_PROVIDER", "").strip().lower()
+    TRANSLATION_MODEL = os.getenv("TRANSLATION_MODEL", "claude-opus-5-5")
+    DEEPL_API_KEY = os.getenv("DEEPL_API_KEY", "")
+    LIBRETRANSLATE_URL = os.getenv("LIBRETRANSLATE_URL", "")
+    LIBRETRANSLATE_API_KEY = os.getenv("LIBRETRANSLATE_API_KEY", "") or None
 
     @classmethod
     def validate(cls) -> None:

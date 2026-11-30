@@ -306,12 +306,16 @@ async def _setup_checklist(bot, guild) -> list[str]:
 @guild_page("admin")
 async def settings_page(request, guild):
     settings = await bot_of(request).db.get_settings(guild.id)
-    return aiohttp_jinja2.render_template("settings.html", request, {"s": settings, **guild_lists(guild)})
+    translations = getattr(bot_of(request), "translations", None)
+    return aiohttp_jinja2.render_template("settings.html", request, {
+        "s": settings, "engine": translations.provider_name if translations else None,
+        "usage_today": translations.usage_today(guild.id) if translations else 0, **guild_lists(guild)})
 
 
 BOOL_SETTINGS = ("close_reason_required", "dm_transcript", "dm_on_blacklist", "claim_lock",
                  "allow_member_closerequest", "ping_staff_on_open", "rating_enabled",
-                 "auto_detect_language", "language_selector")
+                 "auto_detect_language", "language_selector", "translation_enabled",
+                 "translate_member_to_staff", "translate_staff_to_member", "translation_only_if_different")
 
 
 @routes.post("/g/{gid}/settings")
@@ -337,6 +341,10 @@ async def settings_save(request, guild):
         "languages": [c for c in data.getall("languages", []) if c in LANGUAGES],
         "default_language": data.get("default_language") if data.get("default_language") in LANGUAGES else "fr",
         "language_role_ids": {c: form_ids(data, f"lang_roles_{c}") for c in LANGUAGES},
+        "staff_language": data.get("staff_language") if data.get("staff_language") in LANGUAGES else "fr",
+        "translation_ignore_prefix": form_str(data, "translation_ignore_prefix", 10),
+        "translation_min_chars": form_int(data, "translation_min_chars", 3, 1, 100),
+        "translation_daily_char_limit": form_int(data, "translation_daily_char_limit", 0, 0, 10_000_000),
     })
     await db.save_settings(guild.id, settings)
     await db.log(guild.id, "web_settings", request["user"]["user_id"])

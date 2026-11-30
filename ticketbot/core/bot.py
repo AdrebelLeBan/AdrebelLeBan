@@ -11,6 +11,7 @@ from .config import config
 from .database import Database
 from .interactions import PanelSelect, TicketButton
 from .service import TicketError, TicketService
+from .translation import TranslationService
 from .utils import is_staff
 
 log = logging.getLogger("tickets")
@@ -27,12 +28,15 @@ class TicketBot(commands.Bot):
                          allowed_mentions=discord.AllowedMentions(everyone=False, roles=False, users=True))
         self.db = Database(config.DATABASE_PATH)
         self.tickets: TicketService | None = None
+        self.translations: TranslationService | None = None
         self.web_runner = None
 
     async def setup_hook(self) -> None:
         await self.db.connect()
         self.tickets = TicketService(self)
         await self.tickets.load()
+        self.translations = TranslationService(self)
+        log.info("Traduction automatique : %s", self.translations.provider_name or "désactivée (aucun moteur)")
         self.add_dynamic_items(TicketButton, PanelSelect)
         self.tree.on_error = self.on_app_command_error
         for cog in COGS:
@@ -56,6 +60,8 @@ class TicketBot(commands.Bot):
     async def close(self) -> None:
         if self.web_runner:
             await self.web_runner.cleanup()
+        if self.translations:
+            await self.translations.close()
         await self.db.close()
         await super().close()
 
@@ -74,6 +80,17 @@ class TicketBot(commands.Bot):
         by_staff = message.author.id != ticket["owner_id"] and isinstance(message.author, discord.Member) \
             and is_staff(message.author, settings, ttype, config.OWNER_IDS)
         await self.db.touch_ticket(message.channel.id, by_staff)
+        self.translations.schedule(message, ticket, ttype, settings)
+
+    async def on_message_edit(self, before: discord.Message, after: discord.Message) -> None:
+        if after.author.bot or not after.guild or before.content == after.content:
+            return
+        ticket_id = self.tickets.open_channels.get(after.channel.id)
+        ticket = ticket_id and await self.db.get_ticket(ticket_id)
+        if ticket:
+            settings = await self.db.get_settings(after.guild.id)
+            ttype = await self.db.get_type(ticket["type_id"]) if ticket["type_id"] else None
+            await self.translations.on_edit(after, ticket, ttype, settings)
 
     async def on_guild_channel_delete(self, channel: discord.abc.GuildChannel) -> None:
         ticket = await self.db.get_ticket_by_channel(channel.id)

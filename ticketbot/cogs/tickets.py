@@ -171,6 +171,21 @@ class Tickets(commands.Cog):
         return [app_commands.Choice(name=i18n.label(c), value=c) for c in settings["languages"]
                 if current.lower() in i18n.label(c).lower()][:25]
 
+    @ticket.command(name="translate", description="Activer / désactiver la traduction automatique dans ce ticket")
+    @app_commands.describe(actif="Traduire automatiquement les messages de ce ticket")
+    async def translate(self, interaction: discord.Interaction, actif: bool):
+        loaded = await self.s.load_by_channel(interaction, "staff")
+        if not loaded:
+            return
+        ticket, settings, _ = loaded
+        if not self.bot.translations.available or not settings.get("translation_enabled"):
+            raise TicketError("La traduction automatique n'est pas activée (dashboard › Paramètres › Traduction).")
+        await self.bot.db.update_ticket(ticket["id"], translate=int(actif))
+        await self.bot.db.log(interaction.guild_id, "translate_on" if actif else "translate_off",
+                              interaction.user.id, ticket["id"])
+        await self.s.reply(interaction, layouts.ok(
+            f"🌐 Traduction automatique {'activée' if actif else 'désactivée'} pour ce ticket."))
+
     @ticket.command(name="info", description="Informations sur ce ticket")
     async def info(self, interaction: discord.Interaction):
         loaded = await self.s.load_by_channel(interaction, "staff", status=None)

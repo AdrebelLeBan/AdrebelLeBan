@@ -97,6 +97,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "auto_close_reason": "Fermeture automatique (inactivité)",
         "tr_opened": "Ouvert le", "tr_closed": "Fermé le", "tr_messages": "messages",
         "tr_generated": "Transcription générée automatiquement",
+        "auto_translation": "Traduction automatique",
     },
     # ------------------------------------------------------------------ ENGLISH
     "en": {
@@ -147,6 +148,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "auto_close_reason": "Automatically closed (inactivity)",
         "tr_opened": "Opened on", "tr_closed": "Closed on", "tr_messages": "messages",
         "tr_generated": "Automatically generated transcript",
+        "auto_translation": "Automatic translation",
     },
     # ------------------------------------------------------------------ ESPAÑOL
     "es": {
@@ -197,6 +199,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "auto_close_reason": "Cierre automático (inactividad)",
         "tr_opened": "Abierto el", "tr_closed": "Cerrado el", "tr_messages": "mensajes",
         "tr_generated": "Transcripción generada automáticamente",
+        "auto_translation": "Traducción automática",
     },
     # ------------------------------------------------------------------ DEUTSCH
     "de": {
@@ -247,6 +250,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "auto_close_reason": "Automatisch geschlossen (Inaktivität)",
         "tr_opened": "Eröffnet am", "tr_closed": "Geschlossen am", "tr_messages": "Nachrichten",
         "tr_generated": "Automatisch erstelltes Protokoll",
+        "auto_translation": "Automatische Übersetzung",
     },
     # ------------------------------------------------------------------ ITALIANO
     "it": {
@@ -297,6 +301,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "auto_close_reason": "Chiusura automatica (inattività)",
         "tr_opened": "Aperto il", "tr_closed": "Chiuso il", "tr_messages": "messaggi",
         "tr_generated": "Trascrizione generata automaticamente",
+        "auto_translation": "Traduzione automatica",
     },
     # ------------------------------------------------------------------ PORTUGUÊS
     "pt": {
@@ -347,6 +352,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "auto_close_reason": "Fechamento automático (inatividade)",
         "tr_opened": "Aberto em", "tr_closed": "Fechado em", "tr_messages": "mensagens",
         "tr_generated": "Transcrição gerada automaticamente",
+        "auto_translation": "Tradução automática",
     },
 }
 

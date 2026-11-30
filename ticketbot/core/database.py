@@ -79,7 +79,8 @@ CREATE TABLE IF NOT EXISTS tickets (
     reopen_count        INTEGER NOT NULL DEFAULT 0,
     rating              INTEGER,
     first_response_at   INTEGER,
-    language            TEXT
+    language            TEXT,
+    translate           INTEGER NOT NULL DEFAULT 1
 );
 CREATE INDEX IF NOT EXISTS idx_tickets_guild_status ON tickets(guild_id, status);
 CREATE INDEX IF NOT EXISTS idx_tickets_owner ON tickets(guild_id, owner_id);
@@ -138,6 +139,7 @@ MIGRATIONS = [
     ("tickets", "language", "TEXT"),
     ("ticket_types", "translations", "TEXT NOT NULL DEFAULT '{}'"),
     ("panels", "translations", "TEXT NOT NULL DEFAULT '{}'"),
+    ("tickets", "translate", "INTEGER NOT NULL DEFAULT 1"),
 ]
 
 

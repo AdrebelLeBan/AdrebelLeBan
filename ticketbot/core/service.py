@@ -395,9 +395,10 @@ class TicketService:
         # 1) DM the owner with the transcript
         dm_ok = False
         if owner and settings.get("dm_transcript") and html:
+            dm_reason = await self._translated_reason(guild, settings, ticket, reason)
             text = self.tr(settings, ticket, "dm_close", number=f"{ticket['number']:04d}", type=member_type_name,
                            guild=guild.name, staff=str(closer) if closer else self.tr(settings, ticket, "system"),
-                           reason=reason or self.tr(settings, ticket, "none"))
+                           reason=dm_reason or self.tr(settings, ticket, "none"))
             try:
                 await owner.send(view=layouts.dm_close_view(text, file_name, guild, settings, lang),
                                  file=as_file(html, file_name))
@@ -435,6 +436,17 @@ class TicketService:
             await channel.send(view=layouts.archived_view(ticket, closer.id if closer else None, reason),
                                allowed_mentions=discord.AllowedMentions.none())
         await self.db.log(guild.id, "close", closer.id if closer else None, ticket["id"], reason)
+
+    async def _translated_reason(self, guild: discord.Guild, settings: dict, ticket: dict,
+                                 reason: Optional[str]) -> Optional[str]:
+        """The staff writes the close reason in its language: the member receives it in the ticket's language."""
+        translations = getattr(self.bot, "translations", None)
+        lang = ticket.get("language") or settings["default_language"]
+        if (not reason or not translations or not settings.get("translation_enabled") or not ticket.get("translate", 1)
+                or lang == settings.get("staff_language")):
+            return reason
+        result = await translations.translate(guild.id, settings, reason, lang)
+        return result.text if result else reason
 
     def _transcript_labels(self, settings: dict, ticket: dict) -> dict:
         return {k: self.tr(settings, ticket, f"tr_{k}") for k in ("opened", "closed", "messages", "generated")} | {
