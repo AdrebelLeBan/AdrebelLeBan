@@ -95,7 +95,7 @@ def guild_page(level: str = "admin"):
                 raise web.HTTPNotFound(text="Serveur introuvable (le bot n'y est pas ?)")
             user_level = await access_level(bot, request["user"]["user_id"], guild)
             if user_level is None or (level == "admin" and user_level != "admin"):
-                return aiohttp_jinja2.render_template("error.html", request, {
+                return await render("error.html", request, {
                     "code": 403, "message": "Tu n'as pas accès à cette page sur ce serveur."}, status=403)
             request["guild"], request["level"] = guild, user_level
             return await handler(request, guild)
@@ -140,6 +140,17 @@ def guild_lists(guild: discord.Guild) -> dict:
 
 
 # =================================================================== middlewares
+
+async def render(name: str, request: web.Request, context: dict | None = None, *, status: int = 200) -> web.Response:
+    """Render a template with the shared context (user, guild, level, helpers).
+
+    The shared context MUST be computed here, at render time: aiohttp_jinja2 context processors run in a
+    middleware *before* the handler, i.e. before the guild and the visitor's access level are known.
+    """
+    ctx = await context_processor(request)
+    ctx.update(context or {})
+    return aiohttp_jinja2.render_template(name, request, ctx, status=status)
+
 
 @web.middleware
 async def session_middleware(request: web.Request, handler):
@@ -200,7 +211,7 @@ async def context_processor(request: web.Request) -> dict:
 async def index(request):
     if request["user"]:
         raise web.HTTPFound("/guilds")
-    return aiohttp_jinja2.render_template("login.html", request, {})
+    return await render("login.html", request, {})
 
 
 @routes.get("/login")
@@ -217,7 +228,7 @@ async def login(request):
 async def callback(request):
     code, state = request.query.get("code"), request.query.get("state")
     if not code or not state or not secrets.compare_digest(state, request.cookies.get("tb_state", "")):
-        return aiohttp_jinja2.render_template("error.html", request, {
+        return await render("error.html", request, {
             "code": 400, "message": "Connexion invalide ou expirée, réessaie."}, status=400)
     async with aiohttp.ClientSession() as http:
         async with http.post(f"{DISCORD_API}/oauth2/token", data={
@@ -226,7 +237,7 @@ async def callback(request):
         }) as resp:
             if resp.status != 200:
                 log.warning("OAuth token exchange failed: %s", await resp.text())
-                return aiohttp_jinja2.render_template("error.html", request, {
+                return await render("error.html", request, {
                     "code": 400, "message": "Échec de l'authentification Discord."}, status=400)
             token = (await resp.json())["access_token"]
         async with http.get(f"{DISCORD_API}/users/@me", headers={"Authorization": f"Bearer {token}"}) as resp:
@@ -253,7 +264,6 @@ async def logout(request):
 
 @routes.get("/guilds")
 @login_required
-@aiohttp_jinja2.template("guilds.html")
 async def guilds(request):
     bot = bot_of(request)
     items = []
@@ -264,7 +274,7 @@ async def guilds(request):
     invite = ("https://discord.com/oauth2/authorize?" +
               urlencode({"client_id": config.CLIENT_ID, "permissions": BOT_PERMISSIONS,
                          "scope": "bot applications.commands"}))
-    return {"guilds": items, "invite": invite}
+    return await render("guilds.html", request, {"guilds": items, "invite": invite})
 
 
 # =================================================================== overview
@@ -273,7 +283,7 @@ async def guilds(request):
 @guild_page("staff")
 async def overview(request, guild):
     db = bot_of(request).db
-    return aiohttp_jinja2.render_template("overview.html", request, {
+    return await render("overview.html", request, {
         "stats": await db.stats(guild.id),
         "recent": await db.list_tickets(guild.id, limit=8),
         "types": {t["id"]: t for t in await db.get_types(guild.id)},
@@ -307,7 +317,7 @@ async def _setup_checklist(bot, guild) -> list[str]:
 async def settings_page(request, guild):
     settings = await bot_of(request).db.get_settings(guild.id)
     translations = getattr(bot_of(request), "translations", None)
-    return aiohttp_jinja2.render_template("settings.html", request, {
+    return await render("settings.html", request, {
         "s": settings, "engine": translations.provider_name if translations else None,
         "usage_today": translations.usage_today(guild.id) if translations else 0, **guild_lists(guild)})
 
@@ -359,7 +369,7 @@ async def messages_page(request, guild):
     lang = request.query.get("lang")
     lang = lang if lang in LANGUAGES else settings["default_language"]
     custom = settings["messages_i18n"].get(lang, {})
-    return aiohttp_jinja2.render_template("messages.html", request, {
+    return await render("messages.html", request, {
         "lang": lang, "s": settings, "custom": custom, "labels": MESSAGE_LABELS,
         "message_keys": MESSAGE_KEYS, "ui_keys": UI_KEYS, "default": lambda k: i18n.default(lang, k)})
 
@@ -407,7 +417,7 @@ def form_translations(data, settings: dict, fields: tuple[str, ...], questions: 
 @guild_page("admin")
 async def types_page(request, guild):
     types = await bot_of(request).db.get_types(guild.id)
-    return aiohttp_jinja2.render_template("types.html", request, {"types": types})
+    return await render("types.html", request, {"types": types})
 
 
 @routes.get("/g/{gid}/types/{tid}")
@@ -423,7 +433,7 @@ async def type_edit(request, guild):
                       "channel_name_template": "", "color": "", "enabled": 1, "position": 0, "translations": {}}
     questions = (ttype["questions"] + [{}] * 5)[:5]
     settings = await bot_of(request).db.get_settings(guild.id)
-    return aiohttp_jinja2.render_template("type_edit.html", request, {
+    return await render("type_edit.html", request, {
         "t": ttype, "tid": tid, "questions": questions, "settings": settings,
         "other_langs": [c for c in settings["languages"] if c != settings["default_language"]],
         **guild_lists(guild)})
@@ -493,7 +503,7 @@ async def type_save(request, guild):
 @guild_page("admin")
 async def panels_page(request, guild):
     db = bot_of(request).db
-    return aiohttp_jinja2.render_template("panels.html", request, {
+    return await render("panels.html", request, {
         "panels": await db.get_panels(guild.id), "types": {t["id"]: t for t in await db.get_types(guild.id)}})
 
 
@@ -510,7 +520,7 @@ async def panel_edit(request, guild):
                       "image_url": "", "thumbnail_url": "", "color": settings["accent_color"], "mode": "buttons",
                       "placeholder": "Choisis le type de ticket…", "footer": "", "type_ids": [], "channel_id": None}
     panel.setdefault("translations", {})
-    return aiohttp_jinja2.render_template("panel_edit.html", request, {
+    return await render("panel_edit.html", request, {
         "p": panel, "pid": pid, "types": await db.get_types(guild.id), "settings": settings,
         "other_langs": [c for c in settings["languages"] if c != settings["default_language"]],
         **guild_lists(guild)})
@@ -585,7 +595,7 @@ async def tickets_page(request, guild):
     owner = request.query.get("user", "")
     rows = await db.list_tickets(guild.id, None if status == "all" else status,
                                  int(owner) if owner.isdigit() else None, limit=50, offset=(page - 1) * 50)
-    return aiohttp_jinja2.render_template("tickets.html", request, {
+    return await render("tickets.html", request, {
         "tickets": rows, "status": status, "page": page, "owner": owner,
         "types": {t["id"]: t for t in await db.get_types(guild.id)}})
 
@@ -598,10 +608,10 @@ async def ticket_page(request, guild):
     if not ticket or ticket["guild_id"] != guild.id:
         raise web.HTTPNotFound()
     if ticket["status"] != "open" and request["level"] != "admin":
-        return aiohttp_jinja2.render_template("error.html", request, {
+        return await render("error.html", request, {
             "code": 403, "message": "Les tickets archivés sont réservés aux administrateurs."}, status=403)
     events = await db.fetchall("SELECT * FROM audit_log WHERE ticket_id = ? ORDER BY id", ticket["id"])
-    return aiohttp_jinja2.render_template("ticket.html", request, {
+    return await render("ticket.html", request, {
         "t": ticket, "ttype": await db.get_type(ticket["type_id"]) if ticket["type_id"] else None,
         "events": events, "has_transcript": bool(ticket["transcript_file"] and os.path.exists(ticket["transcript_file"]))})
 
@@ -661,7 +671,7 @@ async def transcript_view(request, guild):
 @guild_page("staff")
 async def blacklist_page(request, guild):
     db = bot_of(request).db
-    return aiohttp_jinja2.render_template("blacklist.html", request, {
+    return await render("blacklist.html", request, {
         "active": await db.list_blacklist(guild.id), "history": await db.list_blacklist(guild.id, active_only=False)})
 
 
@@ -698,7 +708,7 @@ async def blacklist_action(request, guild):
 @routes.get("/g/{gid}/tags")
 @guild_page("admin")
 async def tags_page(request, guild):
-    return aiohttp_jinja2.render_template("tags.html", request, {"tags": await bot_of(request).db.get_tags(guild.id)})
+    return await render("tags.html", request, {"tags": await bot_of(request).db.get_tags(guild.id)})
 
 
 @routes.post("/g/{gid}/tags")
@@ -722,14 +732,14 @@ async def tags_save(request, guild):
 @routes.get("/g/{gid}/logs")
 @guild_page("admin")
 async def logs_page(request, guild):
-    return aiohttp_jinja2.render_template("logs.html", request, {
+    return await render("logs.html", request, {
         "logs": await bot_of(request).db.get_audit(guild.id, 300)})
 
 
 # =================================================================== app
 
 async def handle_errors(request, exc_status: int, message: str):
-    return aiohttp_jinja2.render_template("error.html", request, {"code": exc_status, "message": message},
+    return await render("error.html", request, {"code": exc_status, "message": message},
                                           status=exc_status)
 
 
@@ -751,7 +761,7 @@ def create_app(bot: "TicketBot") -> web.Application:
                           client_max_size=2 * 1024 * 1024)
     app["bot"] = bot
     env = aiohttp_jinja2.setup(app, loader=jinja2.FileSystemLoader(os.path.join(HERE, "templates")),
-                               context_processors=[context_processor], autoescape=True)
+                               autoescape=True)
     env.filters["urlq"] = quote
     app.add_routes(routes)
     app.router.add_static("/static", os.path.join(HERE, "static"))
