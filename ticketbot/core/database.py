@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS ticket_types (
     channel_name_template TEXT,
     color                 TEXT,
     enabled               INTEGER NOT NULL DEFAULT 1,
-    position              INTEGER NOT NULL DEFAULT 0
+    position              INTEGER NOT NULL DEFAULT 0,
+    translations          TEXT NOT NULL DEFAULT '{}'
 );
 
 CREATE TABLE IF NOT EXISTS panels (
@@ -51,7 +52,8 @@ CREATE TABLE IF NOT EXISTS panels (
     mode          TEXT NOT NULL DEFAULT 'buttons',
     placeholder   TEXT NOT NULL DEFAULT 'Choisis le type de ticket…',
     footer        TEXT,
-    type_ids      TEXT NOT NULL DEFAULT '[]'
+    type_ids      TEXT NOT NULL DEFAULT '[]',
+    translations  TEXT NOT NULL DEFAULT '{}'
 );
 
 CREATE TABLE IF NOT EXISTS tickets (
@@ -76,7 +78,8 @@ CREATE TABLE IF NOT EXISTS tickets (
     transcript_file     TEXT,
     reopen_count        INTEGER NOT NULL DEFAULT 0,
     rating              INTEGER,
-    first_response_at   INTEGER
+    first_response_at   INTEGER,
+    language            TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_tickets_guild_status ON tickets(guild_id, status);
 CREATE INDEX IF NOT EXISTS idx_tickets_owner ON tickets(guild_id, owner_id);
@@ -126,8 +129,16 @@ CREATE TABLE IF NOT EXISTS web_sessions (
 
 JSON_COLUMNS = {
     "discord_category_ids", "staff_role_ids", "ping_role_ids", "required_role_ids",
-    "questions", "type_ids", "answers", "participants",
+    "questions", "type_ids", "answers", "participants", "translations",
 }
+JSON_DICT_COLUMNS = {"translations"}
+
+# Columns added after the first release: (table, column, definition)
+MIGRATIONS = [
+    ("tickets", "language", "TEXT"),
+    ("ticket_types", "translations", "TEXT NOT NULL DEFAULT '{}'"),
+    ("panels", "translations", "TEXT NOT NULL DEFAULT '{}'"),
+]
 
 
 def now() -> int:
@@ -139,10 +150,11 @@ def _decode(row: aiosqlite.Row | None) -> Optional[dict]:
         return None
     data = dict(row)
     for key in JSON_COLUMNS & data.keys():
+        empty = {} if key in JSON_DICT_COLUMNS else []
         try:
-            data[key] = json.loads(data[key]) if data[key] else []
+            data[key] = json.loads(data[key]) if data[key] else empty
         except (TypeError, json.JSONDecodeError):
-            data[key] = []
+            data[key] = empty
     return data
 
 
@@ -161,6 +173,11 @@ class Database:
         self.conn = await aiosqlite.connect(self.path)
         self.conn.row_factory = aiosqlite.Row
         await self.conn.executescript(SCHEMA)
+        for table, column, definition in MIGRATIONS:
+            async with self.conn.execute(f"PRAGMA table_info({table})") as cur:
+                columns = {row[1] for row in await cur.fetchall()}
+            if column not in columns:
+                await self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
         await self.conn.commit()
 
     async def close(self) -> None:
@@ -398,11 +415,15 @@ class Database:
             "LEFT JOIN ticket_types tt ON tt.id = t.type_id WHERE t.guild_id = ? GROUP BY t.type_id "
             "ORDER BY count DESC", guild_id,
         )
+        per_language = await self.fetchall(
+            "SELECT COALESCE(language, '?') AS language, COUNT(*) AS count FROM tickets WHERE guild_id = ? "
+            "GROUP BY language ORDER BY count DESC", guild_id,
+        )
         blacklisted = await self.fetchone(
             "SELECT COUNT(*) AS n FROM blacklist WHERE guild_id = ? AND active = 1 "
             "AND (expires_at IS NULL OR expires_at > ?)", guild_id, now(),
         )
-        return {**(row or {}), "staff": staff, "per_type": per_type, "blacklisted": blacklisted["n"]}
+        return {**(row or {}), "staff": staff, "per_type": per_type, "per_language": per_language, "blacklisted": blacklisted["n"]}
 
     # ---------- web sessions ----------
     async def create_session(self, token: str, user_id: int, username: str, avatar: str | None,

@@ -95,8 +95,11 @@ def _component_texts(components) -> list[str]:
 
 
 async def build_transcript(channel: discord.TextChannel, ticket: dict, type_name: str,
-                           owner: discord.abc.User | None, limit: int = 5000) -> tuple[str, int]:
-    """Return (html, message_count)."""
+                           owner: discord.abc.User | None, limit: int = 5000,
+                           labels: dict | None = None) -> tuple[str, int]:
+    """Return (html, message_count). `labels` = translated header texts (ticket language)."""
+    lb = {"opened": "Ouvert le", "closed": "Fermé le", "messages": "messages",
+          "generated": "Transcription générée automatiquement", "lang": "fr", **(labels or {})}
     messages = [m async for m in channel.history(limit=limit, oldest_first=True)]
     inline_budget = MAX_INLINE_TOTAL
     parts: list[str] = []
@@ -152,14 +155,14 @@ async def build_transcript(channel: discord.TextChannel, ticket: dict, type_name
     closed = dt.datetime.now().strftime("%d/%m/%Y %H:%M")
     owner_name = html.escape(str(owner) if owner else str(ticket["owner_id"]))
     icon = channel.guild.icon.url if channel.guild.icon else ""
-    doc = f"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
+    doc = f"""<!doctype html><html lang="{html.escape(lb['lang'])}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ticket #{ticket['number']:04d} — {html.escape(channel.guild.name)}</title><style>{CSS}</style></head>
 <body><header>{f'<img src="{icon}">' if icon else ''}<div><h1>#{html.escape(channel.name)}</h1>
 <div class="meta">{html.escape(channel.guild.name)} • Ticket #{ticket['number']:04d} — {html.escape(type_name)}</div>
-<div class="info"><span class="pill">👤 {owner_name}</span><span class="pill">📅 Ouvert le {created}</span>
-<span class="pill">🔒 Fermé le {closed}</span><span class="pill">💬 {len(messages)} messages</span></div></div></header>
-<main>{''.join(parts)}</main><footer>Transcription générée automatiquement — {closed}</footer></body></html>"""
+<div class="info"><span class="pill">👤 {owner_name}</span><span class="pill">📅 {lb['opened']} {created}</span>
+<span class="pill">🔒 {lb['closed']} {closed}</span><span class="pill">💬 {len(messages)} {lb['messages']}</span></div></div></header>
+<main>{''.join(parts)}</main><footer>{lb['generated']} — {closed}</footer></body></html>"""
     return doc, len(messages)
 
 

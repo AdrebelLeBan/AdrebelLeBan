@@ -17,6 +17,7 @@ Toute la configuration se fait depuis une **interface web** (connexion Discord O
 | **Archives** | Le salon fermé est **déplacé dans une catégorie d'archives visible uniquement par les admins** (permissions écrasées), puis renommé `ferme-0001`. Plusieurs catégories d'archives sont gérées en débordement |
 | **Réouverture** | Bouton « Réouvrir » dans l'archive et `/reopen`, **réservés aux admins**. Le salon reprend sa catégorie et ses permissions d'origine |
 | **Blacklist** | Stockée en base, **sans rôle**. Temporaire (`30m`, `12h`, `7j`, `2w`, `1mo`) ou définitive (`perm`), **raison obligatoire**, historique complet, levée avec raison, expiration automatique, MP au membre, logs. Accessible par `/blacklist`, clic droit sur un membre (« Blacklist tickets ») ou le dashboard |
+| **🌐 Multilingue** | 6 langues intégrées (🇫🇷 🇬🇧 🇪🇸 🇩🇪 🇮🇹 🇵🇹). **Chaque ticket a sa langue** : formulaire, accueil, boutons, notifications, demande de fermeture, MP, note et transcription. Voir la section dédiée |
 | **Gestion** | `/ticket add/remove/rename/priority/move/info/delete/transcript`, priorités (🟢🔵🟠🔴) |
 | **Automatisations** | Avertissement puis fermeture automatique en cas d'inactivité, suppression des archives après N jours (optionnelle), limite de tickets ouverts par membre |
 | **Satisfaction** | Note de 1 à 5 ⭐ demandée en MP après la fermeture, avec moyenne par membre du staff |
@@ -48,6 +49,29 @@ python run.py
 
 > ⚠️ Le rôle du bot doit être placé **au-dessus** des rôles staff dans la hiérarchie. En production, sers le dashboard en HTTPS derrière un reverse proxy (nginx ou Caddy) et mets `COOKIE_SECURE=true`.
 
+## 🌐 Tickets multilingues
+
+Pour l'activer : **Dashboard › Paramètres › Langues**. Coche les langues proposées et choisis la langue par défaut.
+
+**Choix de la langue par le membre (Components V2)**
+- Le panel public reste dans la langue par défaut et reçoit un menu **🌐 Français · English · Deutsch…**.
+- Quand le membre choisit sa langue, le bot lui répond avec une **copie du panel traduite et visible de lui seul** : titre, description, boutons et types traduits. Le salon n'est pas encombré.
+- Les boutons de cette copie portent la langue dans leur `custom_id` (`tkb:open:<type>:<langue>`). Ils fonctionnent donc encore après un redémarrage.
+- Si le membre clique directement sur le panel public, la langue de son client Discord est détectée automatiquement (désactivable).
+
+**Ce qui est traduit**
+- Tout ce que voit le membre dans son ticket : formulaire, accueil, boutons Claim/Fermer/Demander la fermeture, priorité, notifications, demande de fermeture, avertissement d'inactivité, réouverture.
+- Les messages privés et la transcription envoyés à la fermeture.
+- Le modal de fermeture du staff suit la langue Discord du membre du staff.
+- Les logs, les archives et la blacklist restent dans la langue du staff.
+
+**Contenu et personnalisation**
+- **Staff par langue** : par exemple, un rôle « Support EN » est ajouté et mentionné uniquement sur les tickets en anglais.
+- **Contenu traduisible** : pour chaque type (nom, description, accueil, questions et placeholders) et chaque panel (titre, description, placeholder, pied de page). Un champ vide reprend la version par défaut.
+- **Messages › onglet par langue** : les 66 textes du bot sont modifiables par langue (15 messages et 51 textes d'interface).
+- La variable `{lang}` est disponible dans le nom des salons (par ex. `{lang}-{type}-{number}`), et les statistiques sont réparties par langue.
+- **Ajouter une langue** : ajoute-la dans `LANGUAGES` et `STRINGS` de `core/i18n.py`. Un test vérifie que toutes les clés et toutes les variables sont présentes.
+
 ## 🧾 Commandes
 
 | Commande | Qui | Rôle |
@@ -57,6 +81,7 @@ python run.py
 | `/closerequest [raison]` | Membre et staff | Demander la fermeture (le staff valide) |
 | `/reopen` | Admin | Réouvrir un ticket archivé |
 | `/ticket add·remove·rename·transfer·priority·move·info` | Staff | Gestion du ticket courant |
+| `/ticket language <langue>` | Staff | Changer la langue du ticket (messages et staff de langue) |
 | `/ticket delete` · `/ticket transcript` | Admin | Suppression définitive, obtention de la transcription |
 | `/blacklist add <membre> <durée> <raison>` | Staff | Sanctionner (temporaire ou `perm`) |
 | `/blacklist remove <membre> <raison>` · `info` · `list` | Staff | Lever une sanction, voir l'historique ou la liste |
@@ -95,7 +120,7 @@ Idées tirées des fonctionnalités de projets open source connus ([discord-tick
 2. **Tickets en threads privés** au lieu de salons : pas de limite de 50 par catégorie, plus léger.
 3. **Ticket par MP (modmail)** : le membre écrit au bot et la conversation est relayée dans un salon.
 4. **Mode anonyme du staff** : les réponses partent sous le nom « Support » via un webhook.
-5. **Multi-langue** : FR, EN, ES, etc., détection automatique via `interaction.locale`.
+5. **Traduction automatique** des messages entre le membre et le staff, quand ils ne parlent pas la même langue (via une API de traduction ou un LLM).
 6. **Questionnaire de sortie** plus riche (modal avec commentaire libre en plus des étoiles).
 7. **Rappel au membre** quand le staff répond pendant qu'il est hors-ligne (MP « Tu as une réponse dans ton ticket »).
 

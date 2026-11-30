@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 import discord
 from discord import ui
 
-from . import layouts
+from . import i18n, layouts
 
 if TYPE_CHECKING:
     from .bot import TicketBot
@@ -47,46 +47,64 @@ class TicketButton(ui.DynamicItem[ui.Button], template=r"tkb:(?P<action>[a-z]+):
             return
         if self.action == "rate":
             await handler(interaction, self.target, self.arg or 0)
+        elif self.action == "open":
+            # arg = index of the language chosen on a translated panel (None = public panel)
+            await handler(interaction, self.target, i18n.code_of(self.arg))
         else:
             await handler(interaction, self.target)
 
 
-class PanelSelect(ui.DynamicItem[ui.Select], template=r"tks:open:(?P<panel>\d+)"):
-    def __init__(self, panel_id: int):
-        super().__init__(ui.Select(custom_id=f"tks:open:{panel_id}", options=[discord.SelectOption(label="-")]))
-        self.panel_id = panel_id
+class PanelSelect(ui.DynamicItem[ui.Select], template=r"tks:(?P<kind>open|lang):(?P<panel>\d+)(?::(?P<lang>\d+))?"):
+    """tks:open:<panel>[:<lang>] = ticket type menu, tks:lang:<panel> = 🌐 language switcher."""
+
+    def __init__(self, kind: str, panel_id: int, lang: int | None = None):
+        custom_id = f"tks:{kind}:{panel_id}" + (f":{lang}" if lang is not None else "")
+        super().__init__(ui.Select(custom_id=custom_id, options=[discord.SelectOption(label="-")]))
+        self.kind, self.panel_id, self.lang = kind, panel_id, lang
 
     @classmethod
     async def from_custom_id(cls, interaction: discord.Interaction, item: ui.Select, match: re.Match[str]):
-        return cls(int(match["panel"]))
+        return cls(match["kind"], int(match["panel"]), int(match["lang"]) if match["lang"] else None)
 
     async def callback(self, interaction: discord.Interaction["TicketBot"]) -> None:
+        bot = interaction.client
         values = interaction.data.get("values") or []
         if not values:
             return await interaction.response.defer()
-        await interaction.client.tickets.handle_open_request(interaction, int(values[0]))
-        # Reset the select so the same option can be chosen again
-        try:
-            panel = await interaction.client.db.get_panel(self.panel_id)
-            if panel and interaction.message:
-                types = await interaction.client.db.get_types(panel["guild_id"])
-                settings = await interaction.client.db.get_settings(panel["guild_id"])
-                chosen = [t for t in types if t["id"] in panel["type_ids"]]
-                await interaction.message.edit(view=layouts.panel_view(panel, chosen, settings))
-        except discord.HTTPException:
-            pass
+        panel = await bot.db.get_panel(self.panel_id)
+        if not panel or panel["guild_id"] != interaction.guild_id:
+            return await interaction.response.send_message(view=layouts.error("Panel introuvable."), ephemeral=True)
+        settings = await bot.db.get_settings(panel["guild_id"])
+        types = [t for t in await bot.db.get_types(panel["guild_id"]) if t["id"] in panel["type_ids"]]
+
+        if self.kind == "lang":
+            # Ephemeral copy of the panel, entirely in the chosen language
+            lang = i18n.resolve(settings, values[0])
+            await interaction.response.send_message(view=layouts.panel_view(panel, types, settings, lang),
+                                                    ephemeral=True)
+        else:
+            await bot.tickets.handle_open_request(interaction, int(values[0]), i18n.code_of(self.lang))
+
+        # Reset the public select so the same option can be picked again (ephemeral copies are left alone)
+        if self.lang is None and interaction.message and not interaction.message.flags.ephemeral:
+            try:
+                await interaction.message.edit(view=layouts.panel_view(panel, types, settings))
+            except discord.HTTPException:
+                pass
 
 
 # ------------------------------------------------------------------ modals
 
 class QuestionsModal(ui.Modal):
-    """Questions asked before the ticket channel is created (configured per ticket type)."""
+    """Questions asked before the ticket channel is created (configured per ticket type, translated)."""
 
-    def __init__(self, ttype: dict):
-        super().__init__(title=f"Ticket — {ttype['name']}"[:45], timeout=900)
-        self.ttype = ttype
+    def __init__(self, ttype: dict, settings: dict, lang: str):
+        shown = i18n.localize_type(ttype, lang)
+        title = i18n.t(settings, lang, "modal_ticket_title", type=shown["name"])
+        super().__init__(title=title[:45], timeout=900)
+        self.ttype, self.lang = ttype, lang
         self.inputs: list[tuple[str, ui.TextInput]] = []
-        for i, q in enumerate(ttype["questions"][:5]):
+        for i, q in enumerate(shown["questions"][:5]):
             text_input = ui.TextInput(
                 custom_id=f"q{i}",
                 style=discord.TextStyle.paragraph if q.get("style") == "paragraph" else discord.TextStyle.short,
@@ -99,7 +117,7 @@ class QuestionsModal(ui.Modal):
 
     async def on_submit(self, interaction: discord.Interaction["TicketBot"]) -> None:
         answers = [{"question": label, "answer": field.value.strip()} for label, field in self.inputs]
-        await interaction.client.tickets.create_ticket(interaction, self.ttype, answers)
+        await interaction.client.tickets.create_ticket(interaction, self.ttype, answers, self.lang)
 
 
 class ReasonModal(ui.Modal):

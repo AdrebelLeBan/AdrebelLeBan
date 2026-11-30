@@ -5,10 +5,10 @@ import logging
 import discord
 from discord.ext import commands, tasks
 
-from core import layouts
+from core import i18n, layouts
 from core.bot import TicketBot
 from core.database import now
-from core.utils import fmt, ts
+from core.utils import ts
 
 log = logging.getLogger("tickets.tasks")
 
@@ -56,13 +56,14 @@ class Tasks(commands.Cog):
             try:
                 if not ticket["inactivity_warned"] and idle >= hours * 3600:
                     when = ts(now() + int(grace), "R")
-                    await channel.send(view=layouts.notice(fmt(settings["messages"]["inactivity_warning"],
-                                                               user=f"<@{ticket['owner_id']}>", when=when),
+                    await channel.send(view=layouts.notice(i18n.t(settings, ticket.get("language"), "inactivity_warning",
+                                                                  user=f"<@{ticket['owner_id']}>", when=when),
                                                            layouts.COLOR_WARN),
                                        allowed_mentions=discord.AllowedMentions(users=True))
                     await self.bot.db.update_ticket(ticket["id"], inactivity_warned=1)
                 elif ticket["inactivity_warned"] and idle >= hours * 3600 + grace:
-                    await self.bot.tickets.close_ticket(guild, ticket, None, "Fermeture automatique (inactivité)")
+                    await self.bot.tickets.close_ticket(guild, ticket, None, i18n.t(settings, ticket.get("language"),
+                                                                                   "auto_close_reason"))
             except Exception:  # noqa: BLE001
                 log.exception("Inactivity check failed for ticket %s", ticket["id"])
 

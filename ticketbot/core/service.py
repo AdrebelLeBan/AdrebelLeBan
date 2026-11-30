@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Optional
 
 import discord
 
-from . import layouts
+from . import i18n, layouts
 from .config import config
 from .database import now
 from .interactions import QuestionsModal, ReasonModal
@@ -100,7 +100,8 @@ class TicketService:
             allowed = (member.id == ticket["owner_id"] or member.id in ticket["participants"]
                        or is_staff(member, settings, ttype, self.owners()))
             if not allowed:
-                await self.reply(interaction, layouts.error("Tu ne fais pas partie de ce ticket."))
+                await self.reply(interaction, layouts.error(i18n.t(settings, ticket.get("language"),
+                                                                   "err_not_participant")))
                 return None
         return ticket, settings, ttype
 
@@ -114,6 +115,7 @@ class TicketService:
         ow: dict = {guild.default_role: PO(view_channel=False), guild.me: PO(**BOT_PERMS)}
         lock = bool(settings.get("claim_lock") and ticket.get("claimed_by"))
         staff_roles = set(map(int, settings["staff_role_ids"])) | set(map(int, (ttype or {}).get("staff_role_ids", [])))
+        staff_roles |= set(self._language_roles(ticket, settings))
         for rid in staff_roles:
             role = guild.get_role(rid)
             if role:
@@ -153,21 +155,34 @@ class TicketService:
         category = await guild.create_category(name, overwrites=overwrites, reason="Catégorie de tickets (débordement)")
         return category, [*valid, category.id]
 
+    @staticmethod
+    def _language_roles(ticket: dict, settings: dict) -> list[int]:
+        """Roles of the staff speaking the ticket's language (Paramètres > Langues)."""
+        lang = ticket.get("language") or settings["default_language"]
+        return [int(r) for r in settings.get("language_role_ids", {}).get(lang, [])]
+
     def _channel_name(self, template: str, ticket: dict, ttype: Optional[dict], owner) -> str:
         return slugify(fmt(template, number=f"{ticket['number']:04d}", type=(ttype or {}).get("name", "ticket"),
                            user=getattr(owner, "name", str(ticket["owner_id"])),
-                           priority=ticket.get("priority", "normal")))
+                           priority=ticket.get("priority", "normal"), lang=ticket.get("language") or ""))
 
     def _mentions(self, ticket: dict, ttype: Optional[dict], settings: dict) -> str:
         parts = [f"<@{ticket['owner_id']}>"]
-        if settings.get("ping_staff_on_open") and ttype:
-            parts += [f"<@&{rid}>" for rid in ttype.get("ping_role_ids", [])]
+        if settings.get("ping_staff_on_open"):
+            roles = list((ttype or {}).get("ping_role_ids", []))
+            roles += [r for r in self._language_roles(ticket, settings) if r not in roles]
+            parts += [f"<@&{rid}>" for rid in roles]
         return " ".join(parts)
 
     def _welcome(self, ticket: dict, ttype: Optional[dict], settings: dict, guild: discord.Guild) -> str:
-        template = (ttype or {}).get("welcome_message") or settings["messages"]["welcome"]
-        return fmt(template, user=f"<@{ticket['owner_id']}>", type=(ttype or {}).get("name", "Ticket"),
+        lang = ticket.get("language")
+        ltype = i18n.localize_type(ttype, lang) or {}
+        template = ltype.get("welcome_message") or i18n.t(settings, lang, "welcome")
+        return fmt(template, user=f"<@{ticket['owner_id']}>", type=ltype.get("name", "Ticket"),
                    number=f"{ticket['number']:04d}", guild=guild.name)
+
+    def tr(self, settings: dict, ticket: Optional[dict], key: str, **values) -> str:
+        return i18n.t(settings, (ticket or {}).get("language"), key, **values)
 
     async def refresh_control(self, guild: discord.Guild, ticket: dict) -> None:
         channel = guild.get_channel(ticket["channel_id"] or 0)
@@ -184,62 +199,69 @@ class TicketService:
 
     # ================================================================ opening
 
-    async def check_can_open(self, member: discord.Member, ttype: dict, settings: dict) -> Optional[str]:
-        msgs = settings["messages"]
+    async def check_can_open(self, member: discord.Member, ttype: dict, settings: dict,
+                             lang: Optional[str] = None) -> Optional[str]:
         entry = await self.db.get_active_blacklist(member.guild.id, member.id)
         if entry:
-            return fmt(msgs["blacklisted"], reason=entry["reason"], expires=expires_text(entry["expires_at"]))
+            return i18n.t(settings, lang, "blacklisted", reason=entry["reason"],
+                          expires=expires_text(entry["expires_at"]))
         required = set(map(int, ttype.get("required_role_ids", [])))
         if required and not any(r.id in required for r in member.roles):
-            return msgs["missing_role"]
+            return i18n.t(settings, lang, "missing_role")
         limit = int(settings.get("max_open_tickets") or 0)
         if limit > 0:
             mine = await self.db.get_open_tickets_of(member.guild.id, member.id)
             if len(mine) >= limit:
-                return fmt(msgs["limit_reached"], max=limit, count=len(mine),
-                           channels=", ".join(f"<#{t['channel_id']}>" for t in mine))
+                return i18n.t(settings, lang, "limit_reached", max=limit, count=len(mine),
+                              channels=", ".join(f"<#{t['channel_id']}>" for t in mine))
         return None
 
-    async def handle_open_request(self, interaction: discord.Interaction, type_id: int) -> None:
+    async def handle_open_request(self, interaction: discord.Interaction, type_id: int,
+                                  lang: Optional[str] = None) -> None:
+        """lang = language picked on a translated panel; otherwise detected from the member's Discord client."""
         if not interaction.guild:
             return
+        settings = await self.db.get_settings(interaction.guild_id)
+        lang = i18n.resolve(settings, lang, interaction.locale)
         ttype = await self.db.get_type(type_id)
         if not ttype or ttype["guild_id"] != interaction.guild_id or not ttype["enabled"]:
-            return await self.reply(interaction, layouts.error("Ce type de ticket n'existe plus."))
-        settings = await self.db.get_settings(interaction.guild_id)
-        problem = await self.check_can_open(interaction.user, ttype, settings)
+            return await self.reply(interaction, layouts.error(i18n.t(settings, lang, "err_type_gone")))
+        problem = await self.check_can_open(interaction.user, ttype, settings, lang)
         if problem:
             return await self.reply(interaction, layouts.error(problem))
         if ttype["questions"]:
-            await interaction.response.send_modal(QuestionsModal(ttype))
+            await interaction.response.send_modal(QuestionsModal(ttype, settings, lang))
         else:
-            await self.create_ticket(interaction, ttype, [])
+            await self.create_ticket(interaction, ttype, [], lang)
 
-    async def create_ticket(self, interaction: discord.Interaction, ttype: dict, answers: list[dict]) -> None:
+    async def create_ticket(self, interaction: discord.Interaction, ttype: dict, answers: list[dict],
+                            lang: Optional[str] = None) -> None:
         guild, member = interaction.guild, interaction.user
         await interaction.response.defer(ephemeral=True, thinking=True)
         lock = self._locks.setdefault((guild.id, member.id), asyncio.Lock())
         async with lock:
             settings = await self.db.get_settings(guild.id)
-            problem = await self.check_can_open(member, ttype, settings)  # re-check (modal may have taken time)
+            lang = i18n.resolve(settings, lang, interaction.locale)
+            problem = await self.check_can_open(member, ttype, settings, lang)  # re-check (modal may have taken time)
             if problem:
                 return await self.reply(interaction, layouts.error(problem))
             try:
-                ticket = await self._create_channel(guild, member, ttype, settings, answers)
+                ticket = await self._create_channel(guild, member, ttype, settings, answers, lang)
             except discord.Forbidden:
                 return await self.reply(interaction, layouts.error(
                     "Je n'ai pas les permissions nécessaires (Gérer les salons / Gérer les rôles)."))
             except discord.HTTPException as exc:
                 log.exception("Ticket creation failed")
                 return await self.reply(interaction, layouts.error(f"Création impossible : {exc.text}"))
-        await self.reply(interaction, layouts.ok(fmt(settings["messages"]["opened_ephemeral"],
-                                                     channel=f"<#{ticket['channel_id']}>")))
+        await self.reply(interaction, layouts.ok(i18n.t(settings, lang, "opened_ephemeral",
+                                                        channel=f"<#{ticket['channel_id']}>")))
 
     async def _create_channel(self, guild: discord.Guild, member: discord.Member, ttype: dict,
-                              settings: dict, answers: list[dict]) -> dict:
+                              settings: dict, answers: list[dict], lang: Optional[str] = None) -> dict:
         number = await self.db.next_ticket_number(guild.id)
+        lang = lang or settings["default_language"]
         draft = {"number": number, "owner_id": member.id, "participants": [], "priority": "normal",
-                 "claimed_by": None}
+                 "claimed_by": None, "language": lang}
         base_ow = {guild.default_role: PO(view_channel=False), guild.me: PO(**BOT_PERMS)}
         category, new_ids = await self._pick_category(guild, ttype["discord_category_ids"],
                                                       f"🎫 {ttype['name']}", base_ow)
@@ -249,11 +271,11 @@ class TicketService:
         channel = await guild.create_text_channel(
             self._channel_name(template, draft, ttype, member), category=category,
             overwrites=self.build_overwrites(guild, draft, ttype, settings),
-            topic=f"Ticket #{number:04d} • {member} ({member.id}) • {ttype['name']}",
+            topic=f"Ticket #{number:04d} • {member} ({member.id}) • {ttype['name']} • {i18n.label(lang)}",
             reason=f"Ticket ouvert par {member}",
         )
         tid = await self.db.create_ticket(guild_id=guild.id, number=number, channel_id=channel.id,
-                                          owner_id=member.id, type_id=ttype["id"], answers=answers)
+                                          owner_id=member.id, type_id=ttype["id"], answers=answers, language=lang)
         ticket = await self.db.get_ticket(tid)
         self.open_channels[channel.id] = tid
         msg = await channel.send(
@@ -270,6 +292,7 @@ class TicketService:
         await self.log_event(guild, "🎫 Ticket ouvert", [
             f"**Ticket** #{number:04d} — {ttype['name']} ({channel.mention})",
             f"**Membre** {member.mention} (`{member.id}`)",
+            f"**Langue** {i18n.label(lang)}",
         ], layouts.COLOR_OK)
         return {**ticket, "control_message_id": msg.id}
 
@@ -286,7 +309,7 @@ class TicketService:
             await channel.edit(overwrites=self.build_overwrites(guild, ticket, ttype, settings))
         await self.refresh_control(guild, ticket)
         if channel:
-            await channel.send(view=layouts.ok(fmt(settings["messages"]["claimed"], staff=staff.mention,
+            await channel.send(view=layouts.ok(self.tr(settings, ticket, "claimed", staff=staff.mention,
                                                    user=f"<@{ticket['owner_id']}>", number=ticket["number"])),
                                allowed_mentions=discord.AllowedMentions.none())
         await self.db.log(guild.id, "claim", staff.id, ticket["id"])
@@ -307,7 +330,7 @@ class TicketService:
             await channel.edit(overwrites=self.build_overwrites(guild, ticket, ttype, settings))
         await self.refresh_control(guild, ticket)
         if channel:
-            await channel.send(view=layouts.notice(fmt(settings["messages"]["unclaimed"], staff=staff.mention,
+            await channel.send(view=layouts.notice(self.tr(settings, ticket, "unclaimed", staff=staff.mention,
                                                        user=f"<@{ticket['owner_id']}>")),
                                allowed_mentions=discord.AllowedMentions.none())
         await self.db.log(guild.id, "unclaim", staff.id, ticket["id"])
@@ -324,7 +347,8 @@ class TicketService:
         if channel:
             if settings.get("claim_lock"):
                 await channel.edit(overwrites=self.build_overwrites(guild, ticket, ttype, settings))
-            await channel.send(view=layouts.ok(f"🔁 Ticket transféré à {target.mention} par {actor.mention}."))
+            await channel.send(view=layouts.ok(self.tr(settings, ticket, "ticket_transferred", user=target.mention,
+                                                       staff=actor.mention)))
         await self.refresh_control(guild, ticket)
         await self.db.log(guild.id, "transfer", actor.id, ticket["id"], str(target.id))
 
@@ -342,7 +366,9 @@ class TicketService:
 
     async def _close(self, guild, ticket, closer, reason) -> None:
         settings, ttype = await self._context(ticket)
+        lang = ticket.get("language")
         type_name = (ttype or {}).get("name", "Ticket")
+        member_type_name = (i18n.localize_type(ttype, lang) or {}).get("name", type_name)
         channel = guild.get_channel(ticket["channel_id"] or 0)
         owner = guild.get_member(ticket["owner_id"])
         if owner is None:
@@ -353,7 +379,8 @@ class TicketService:
 
         html, file_name, path = None, f"transcript-{ticket['number']:04d}.html", ticket.get("transcript_file")
         if isinstance(channel, discord.TextChannel):
-            html, _ = await build_transcript(channel, ticket, type_name, owner)
+            html, _ = await build_transcript(channel, ticket, member_type_name, owner,
+                                             labels=self._transcript_labels(settings, ticket))
             path = save_transcript(config.TRANSCRIPTS_DIR, guild.id, ticket["id"], html)
 
         closed_at = now()
@@ -368,15 +395,16 @@ class TicketService:
         # 1) DM the owner with the transcript
         dm_ok = False
         if owner and settings.get("dm_transcript") and html:
-            text = fmt(settings["messages"]["dm_close"], number=f"{ticket['number']:04d}", type=type_name,
-                       guild=guild.name, staff=str(closer) if closer else "le système",
-                       reason=reason or "Aucune")
+            text = self.tr(settings, ticket, "dm_close", number=f"{ticket['number']:04d}", type=member_type_name,
+                           guild=guild.name, staff=str(closer) if closer else self.tr(settings, ticket, "system"),
+                           reason=reason or self.tr(settings, ticket, "none"))
             try:
-                await owner.send(view=layouts.dm_close_view(text, file_name, guild), file=as_file(html, file_name))
+                await owner.send(view=layouts.dm_close_view(text, file_name, guild, settings, lang),
+                                 file=as_file(html, file_name))
                 dm_ok = True
                 if settings.get("rating_enabled"):
                     await owner.send(view=layouts.rating_view(
-                        ticket, fmt(settings["messages"]["rating_prompt"], number=f"{ticket['number']:04d}")))
+                        ticket, self.tr(settings, ticket, "rating_prompt", number=f"{ticket['number']:04d}"), settings))
             except discord.HTTPException:
                 pass
 
@@ -386,6 +414,7 @@ class TicketService:
                 f"**Propriétaire** <@{ticket['owner_id']}>",
                 f"**Fermé par** {staff_text}",
                 f"**Claim** {claimer}",
+                f"**Langue** {i18n.label(lang or settings['default_language'])}",
                 f"**Raison** {reason or 'Aucune'}",
                 f"**Ouvert** {ts(ticket['created_at'], 'f')} • **Durée** {ts(ticket['created_at'], 'R')}",
                 f"**MP envoyé** {'✅' if dm_ok else '❌'}"]
@@ -406,6 +435,24 @@ class TicketService:
             await channel.send(view=layouts.archived_view(ticket, closer.id if closer else None, reason),
                                allowed_mentions=discord.AllowedMentions.none())
         await self.db.log(guild.id, "close", closer.id if closer else None, ticket["id"], reason)
+
+    def _transcript_labels(self, settings: dict, ticket: dict) -> dict:
+        return {k: self.tr(settings, ticket, f"tr_{k}") for k in ("opened", "closed", "messages", "generated")} | {
+            "lang": ticket.get("language") or settings["default_language"]}
+
+    async def set_language(self, guild: discord.Guild, ticket: dict, lang: str, actor: discord.Member) -> None:
+        settings, ttype = await self._context(ticket)
+        if lang not in settings["languages"]:
+            raise TicketError("Cette langue n'est pas activée sur le serveur (dashboard > Paramètres > Langues).")
+        ticket = {**ticket, "language": lang}
+        await self.db.update_ticket(ticket["id"], language=lang)
+        channel = guild.get_channel(ticket["channel_id"] or 0)
+        if channel and ticket["status"] == "open":
+            await channel.edit(overwrites=self.build_overwrites(guild, ticket, ttype, settings))
+            await channel.send(view=layouts.notice(self.tr(settings, ticket, "language_set",
+                                                           language=i18n.label(lang))))
+        await self.refresh_control(guild, ticket)
+        await self.db.log(guild.id, "language", actor.id, ticket["id"], lang)
 
     # ================================================================ reopen / delete
 
@@ -429,8 +476,9 @@ class TicketService:
                                     reopen_count=ticket["reopen_count"] + 1, last_activity=now(),
                                     inactivity_warned=0)
         self.open_channels[channel.id] = ticket["id"]
-        await channel.send(view=layouts.ok(f"<@{ticket['owner_id']}>, ton ticket a été réouvert par {admin.mention}.",
-                                           "🔓 Ticket réouvert"),
+        await channel.send(view=layouts.ok(self.tr(settings, ticket, "reopened", user=f"<@{ticket['owner_id']}>",
+                                                   staff=admin.mention),
+                                           self.tr(settings, ticket, "reopened_title")),
                            allowed_mentions=discord.AllowedMentions(users=True))
         await self.db.log(guild.id, "reopen", admin.id, ticket["id"])
         await self.log_event(guild, "🔓 Ticket réouvert", [
@@ -442,7 +490,8 @@ class TicketService:
         if isinstance(channel, discord.TextChannel) and ticket["status"] == "open":
             settings, ttype = await self._context(ticket)
             html, _ = await build_transcript(channel, ticket, (ttype or {}).get("name", "Ticket"),
-                                             guild.get_member(ticket["owner_id"]))
+                                             guild.get_member(ticket["owner_id"]),
+                                             labels=self._transcript_labels(settings, ticket))
             path = save_transcript(config.TRANSCRIPTS_DIR, guild.id, ticket["id"], html)
         await self.db.update_ticket(ticket["id"], status="deleted", transcript_file=path,
                                     closed_at=ticket.get("closed_at") or now())
@@ -473,8 +522,9 @@ class TicketService:
         if not add:
             ow[user] = PO(view_channel=False)
         await channel.edit(overwrites=ow)
-        await channel.send(view=layouts.notice(
-            f"{'➕' if add else '➖'} {user.mention} a été {'ajouté au' if add else 'retiré du'} ticket par {actor.mention}."),
+        await channel.send(view=layouts.notice(self.tr(
+            settings, ticket, "participant_added" if add else "participant_removed",
+            user=user.mention, staff=actor.mention)),
             allowed_mentions=discord.AllowedMentions(users=[user]) if add else discord.AllowedMentions.none())
         await self.db.log(guild.id, "add" if add else "remove", actor.id, ticket["id"], str(user.id))
 
@@ -508,7 +558,7 @@ class TicketService:
             f"**Sanctions au total** {len(history)}"], layouts.COLOR_ERR)
         if settings.get("dm_on_blacklist"):
             try:
-                await user.send(view=layouts.error(fmt(settings["messages"]["dm_blacklist"], guild=guild.name,
+                await user.send(view=layouts.error(i18n.t(settings, None, "dm_blacklist", guild=guild.name,
                                                        reason=reason, expires=expires_text(expires_at))))
             except discord.HTTPException:
                 pass
@@ -527,7 +577,7 @@ class TicketService:
         if settings.get("dm_on_blacklist"):
             try:
                 user = self.bot.get_user(user_id) or await self.bot.fetch_user(user_id)
-                await user.send(view=layouts.ok(fmt(settings["messages"]["dm_unblacklist"], guild=guild.name)))
+                await user.send(view=layouts.ok(i18n.t(settings, None, "dm_unblacklist", guild=guild.name)))
             except discord.HTTPException:
                 pass
 
@@ -611,17 +661,18 @@ class TicketService:
             return
         ticket, settings, ttype = loaded
         if not is_staff(interaction.user, settings, ttype, self.owners()):
-            return await self.reply(interaction, layouts.error(
-                "Seul le staff peut fermer un ticket. Utilise le bouton **Demander la fermeture** "
-                "ou la commande `/closerequest`."))
+            return await self.reply(interaction, layouts.error(self.tr(settings, ticket, "err_only_staff_close")))
 
         async def done(inter: discord.Interaction, reason: Optional[str]):
             await inter.response.defer(ephemeral=True, thinking=True)
             await self.run_close(inter, ticket, reason)
 
+        # The close reason is sent to the member: the modal follows the staff member's own Discord language
+        staff_lang = i18n.resolve(settings, None, interaction.locale)
         await interaction.response.send_modal(ReasonModal(
-            f"Fermer le ticket #{ticket['number']:04d}", "Raison de la fermeture",
-            bool(settings.get("close_reason_required")), done, "Ex : Problème résolu"))
+            i18n.t(settings, staff_lang, "modal_close_title", number=f"{ticket['number']:04d}"),
+            i18n.t(settings, staff_lang, "modal_close_label"),
+            bool(settings.get("close_reason_required")), done, i18n.t(settings, staff_lang, "modal_close_placeholder")))
 
     async def run_close(self, interaction, ticket: dict, reason: Optional[str]):
         try:
@@ -642,30 +693,33 @@ class TicketService:
                                 skip_modal: bool = False):
         if not settings.get("allow_member_closerequest") and not is_staff(interaction.user, settings, ttype,
                                                                            self.owners()):
-            return await self.reply(interaction, layouts.error("Les demandes de fermeture sont désactivées."))
+            return await self.reply(interaction, layouts.error(self.tr(settings, ticket, "err_creq_disabled")))
 
         async def done(inter: discord.Interaction, why: Optional[str]):
             self.close_requests[ticket["id"]] = (inter.user.id, why)
-            text = fmt(settings["messages"]["close_request"], user=inter.user.mention, reason=why or "Aucune")
-            await inter.response.send_message(view=layouts.close_request_view(ticket, inter.user, text))
+            text = self.tr(settings, ticket, "close_request", user=inter.user.mention,
+                           reason=why or self.tr(settings, ticket, "none"))
+            await inter.response.send_message(view=layouts.close_request_view(ticket, inter.user, text, settings))
             await self.db.log(inter.guild_id, "close_request", inter.user.id, ticket["id"], why)
 
         if skip_modal:
             await done(interaction, reason)
         else:
             await interaction.response.send_modal(ReasonModal(
-                "Demande de fermeture", "Pourquoi fermer ce ticket ?", False, done, "Ex : Mon problème est résolu"))
+                self.tr(settings, ticket, "modal_creq_title"), self.tr(settings, ticket, "modal_creq_label"), False,
+                done, self.tr(settings, ticket, "modal_creq_placeholder")))
 
     async def button_close_request_accept(self, interaction, ticket_id: int):
         loaded = await self.load_by_id(interaction, ticket_id, "staff")
         if not loaded:
             return
-        ticket = loaded[0]
+        ticket, settings = loaded[0], loaded[1]
         requester, why = self.close_requests.get(ticket_id, (None, None))
-        reason = f"Demande de fermeture de <@{requester}>" if requester else "Demande de fermeture"
+        reason = self.tr(settings, ticket, "close_request_title") + (f" — <@{requester}>" if requester else "")
         if why:
             reason += f" : {why}"
-        await interaction.response.edit_message(view=layouts.ok(f"Fermeture validée par {interaction.user.mention}."))
+        await interaction.response.edit_message(view=layouts.ok(
+            self.tr(settings, ticket, "close_validated", staff=interaction.user.mention)))
         await self.run_close(interaction, ticket, reason)
 
     async def button_close_request_deny(self, interaction, ticket_id: int):
@@ -673,7 +727,7 @@ class TicketService:
         if not loaded:
             return
         self.close_requests.pop(ticket_id, None)
-        text = fmt(loaded[1]["messages"]["close_request_denied"], staff=interaction.user.mention)
+        text = self.tr(loaded[1], loaded[0], "close_request_denied", staff=interaction.user.mention)
         await interaction.response.edit_message(view=layouts.error(text))
 
     async def button_reopen(self, interaction, ticket_id: int):
@@ -719,15 +773,15 @@ class TicketService:
 
     async def button_rate(self, interaction, ticket_id: int, rating: int):
         ticket = await self.db.get_ticket(ticket_id)
+        settings = await self.db.get_settings(ticket["guild_id"]) if ticket else {}
         if not ticket or ticket["owner_id"] != interaction.user.id:
-            return await self.reply(interaction, layouts.error("Ce ticket ne t'appartient pas."))
+            return await self.reply(interaction, layouts.error(i18n.t(settings, None, "err_not_your_ticket")))
         if ticket["rating"]:
-            return await self.reply(interaction, layouts.error("Tu as déjà donné ton avis."))
+            return await self.reply(interaction, layouts.error(self.tr(settings, ticket, "err_already_rated")))
         rating = max(1, min(5, rating))
         await self.db.update_ticket(ticket_id, rating=rating)
-        settings = await self.db.get_settings(ticket["guild_id"])
-        await interaction.response.edit_message(view=layouts.ok(fmt(settings["messages"]["rating_thanks"],
-                                                                    rating=rating)))
+        await interaction.response.edit_message(view=layouts.ok(self.tr(settings, ticket, "rating_thanks",
+                                                                        rating=rating)))
         guild = self.bot.get_guild(ticket["guild_id"])
         claimer = f"<@{ticket['claimed_by']}>" if ticket["claimed_by"] else "—"
         if guild:

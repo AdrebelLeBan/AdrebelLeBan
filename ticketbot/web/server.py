@@ -24,7 +24,9 @@ from core import layouts
 from core.config import config
 from core.layouts import PRIORITIES
 from core.service import TicketError
-from core.settings import DEFAULT_MESSAGES, DEFAULT_SETTINGS, MESSAGE_LABELS
+from core import i18n
+from core.i18n import LANGUAGES, MESSAGE_KEYS, MESSAGE_LABELS, UI_KEYS
+from core.settings import DEFAULT_SETTINGS
 from core.utils import human_duration, is_admin, is_any_staff
 
 if TYPE_CHECKING:
@@ -188,7 +190,7 @@ async def context_processor(request: web.Request) -> dict:
         "fmt_ts": lambda t: dt.datetime.fromtimestamp(int(t)).strftime("%d/%m/%Y %H:%M") if t else "—",
         "human_duration": human_duration, "expires_text": lambda e: "Définitive" if e is None else
         dt.datetime.fromtimestamp(int(e)).strftime("%d/%m/%Y %H:%M"), "priorities": PRIORITIES,
-        "path": request.path,
+        "path": request.path, "languages": LANGUAGES, "lang_label": i18n.label,
     }
 
 
@@ -308,7 +310,8 @@ async def settings_page(request, guild):
 
 
 BOOL_SETTINGS = ("close_reason_required", "dm_transcript", "dm_on_blacklist", "claim_lock",
-                 "allow_member_closerequest", "ping_staff_on_open", "rating_enabled")
+                 "allow_member_closerequest", "ping_staff_on_open", "rating_enabled",
+                 "auto_detect_language", "language_selector")
 
 
 @routes.post("/g/{gid}/settings")
@@ -331,6 +334,9 @@ async def settings_save(request, guild):
         "inactivity_grace_hours": form_float(data, "inactivity_grace_hours", 12, 0, 8760),
         "delete_archived_after_days": form_float(data, "delete_archived_after_days", 0, 0, 3650),
         **{k: data.get(k) == "on" for k in BOOL_SETTINGS},
+        "languages": [c for c in data.getall("languages", []) if c in LANGUAGES],
+        "default_language": data.get("default_language") if data.get("default_language") in LANGUAGES else "fr",
+        "language_role_ids": {c: form_ids(data, f"lang_roles_{c}") for c in LANGUAGES},
     })
     await db.save_settings(guild.id, settings)
     await db.log(guild.id, "web_settings", request["user"]["user_id"])
@@ -342,8 +348,12 @@ async def settings_save(request, guild):
 @guild_page("admin")
 async def messages_page(request, guild):
     settings = await bot_of(request).db.get_settings(guild.id)
+    lang = request.query.get("lang")
+    lang = lang if lang in LANGUAGES else settings["default_language"]
+    custom = settings["messages_i18n"].get(lang, {})
     return aiohttp_jinja2.render_template("messages.html", request, {
-        "messages": settings["messages"], "labels": MESSAGE_LABELS, "defaults": DEFAULT_MESSAGES})
+        "lang": lang, "s": settings, "custom": custom, "labels": MESSAGE_LABELS,
+        "message_keys": MESSAGE_KEYS, "ui_keys": UI_KEYS, "default": lambda k: i18n.default(lang, k)})
 
 
 @routes.post("/g/{gid}/messages")
@@ -351,13 +361,36 @@ async def messages_page(request, guild):
 async def messages_save(request, guild):
     db = bot_of(request).db
     data = await request.post()
+    lang = data.get("lang") if data.get("lang") in LANGUAGES else "fr"
     settings = dict(await db.get_settings(guild.id))
-    if data.get("reset") == "all":
-        settings["messages"] = dict(DEFAULT_MESSAGES)
+    texts = dict(settings["messages_i18n"])
+    if data.get("reset") == "lang":
+        texts.pop(lang, None)
     else:
-        settings["messages"] = {k: form_str(data, f"m_{k}", 2000) or DEFAULT_MESSAGES[k] for k in DEFAULT_MESSAGES}
+        # only store what differs from the built-in translation
+        texts[lang] = {k: v for k in MESSAGE_KEYS + UI_KEYS
+                       if (v := form_str(data, f"m_{k}", 2000)) and v != i18n.default(lang, k)}
+    settings["messages_i18n"] = texts
     await db.save_settings(guild.id, settings)
-    raise redirect(f"/g/{guild.id}/messages", "Messages enregistrés ✔")
+    raise redirect(f"/g/{guild.id}/messages?lang={lang}", f"Textes {i18n.label(lang)} enregistrés ✔")
+
+
+def form_translations(data, settings: dict, fields: tuple[str, ...], questions: int = 0) -> dict:
+    """tr_<lang>_<field> inputs -> {lang: {field: value, questions: [{label, placeholder}]}}"""
+    out: dict = {}
+    for code in settings["languages"]:
+        if code == settings["default_language"]:
+            continue
+        entry = {f: form_str(data, f"tr_{code}_{f}", 3000) for f in fields}
+        entry = {k: v for k, v in entry.items() if v}
+        if questions:
+            qs = [{"label": form_str(data, f"tr_{code}_q{i}_label", 45),
+                   "placeholder": form_str(data, f"tr_{code}_q{i}_placeholder", 100)} for i in range(questions)]
+            if any(q["label"] or q["placeholder"] for q in qs):
+                entry["questions"] = qs
+        if entry:
+            out[code] = entry
+    return out
 
 
 # =================================================================== ticket types
@@ -379,10 +412,13 @@ async def type_edit(request, guild):
     ttype = ttype or {"name": "", "emoji": "", "description": "", "button_style": "primary",
                       "discord_category_ids": [], "staff_role_ids": [], "ping_role_ids": [],
                       "required_role_ids": [], "welcome_message": "", "questions": [],
-                      "channel_name_template": "", "color": "", "enabled": 1, "position": 0}
+                      "channel_name_template": "", "color": "", "enabled": 1, "position": 0, "translations": {}}
     questions = (ttype["questions"] + [{}] * 5)[:5]
+    settings = await bot_of(request).db.get_settings(guild.id)
     return aiohttp_jinja2.render_template("type_edit.html", request, {
-        "t": ttype, "tid": tid, "questions": questions, **guild_lists(guild)})
+        "t": ttype, "tid": tid, "questions": questions, "settings": settings,
+        "other_langs": [c for c in settings["languages"] if c != settings["default_language"]],
+        **guild_lists(guild)})
 
 
 @routes.post("/g/{gid}/types/{tid}")
@@ -419,7 +455,12 @@ async def type_save(request, guild):
         channel_name_template=form_str(data, "channel_name_template", 90) or None,
         color=form_color(data, "color"), enabled=int(data.get("enabled") == "on"),
         position=form_int(data, "position", 0, 0, 1000),
+        translations=form_translations(data, await bot.db.get_settings(guild.id),
+                                       ("name", "description", "welcome_message"), questions=5),
     )
+    for tr in values["translations"].values():
+        tr["name"] = tr.get("name", "")[:80]
+        tr["description"] = tr.get("description", "")[:100]
     if values["emoji"]:
         # validate emoji: unicode or <:name:id>
         try:
@@ -460,8 +501,11 @@ async def panel_edit(request, guild):
     panel = panel or {"title": "🎫 Support", "description": "Clique sur un bouton ci-dessous pour ouvrir un ticket.",
                       "image_url": "", "thumbnail_url": "", "color": settings["accent_color"], "mode": "buttons",
                       "placeholder": "Choisis le type de ticket…", "footer": "", "type_ids": [], "channel_id": None}
+    panel.setdefault("translations", {})
     return aiohttp_jinja2.render_template("panel_edit.html", request, {
-        "p": panel, "pid": pid, "types": await db.get_types(guild.id), "settings": settings, **guild_lists(guild)})
+        "p": panel, "pid": pid, "types": await db.get_types(guild.id), "settings": settings,
+        "other_langs": [c for c in settings["languages"] if c != settings["default_language"]],
+        **guild_lists(guild)})
 
 
 @routes.post("/g/{gid}/panels/{pid}")
@@ -494,6 +538,8 @@ async def panel_save(request, guild):
         placeholder=form_str(data, "placeholder", 150) or "Choisis le type de ticket…",
         footer=form_str(data, "footer", 300) or None,
         type_ids=[i for i in form_ids(data, "type_ids") if i in valid_types],
+        translations=form_translations(data, await bot.db.get_settings(guild.id),
+                                       ("title", "description", "placeholder", "footer")),
     )
     for key in ("image_url", "thumbnail_url"):
         if values[key] and not values[key].startswith(("https://", "http://")):

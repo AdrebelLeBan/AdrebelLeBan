@@ -9,6 +9,8 @@ from typing import Iterable, Optional
 import discord
 from discord import ui
 
+from . import i18n
+from .i18n import LANGUAGES
 from .utils import expires_text, parse_color, ts
 
 COLOR_OK = 0x57F287
@@ -80,7 +82,24 @@ def card(title: str, lines: Iterable[str], color: int = COLOR_INFO, footer: str 
 
 # ---------------------------------------------------------------- panel
 
-def panel_view(panel: dict, types: list[dict], settings: dict) -> ui.LayoutView:
+def language_select(panel_id: int, settings: dict) -> ui.ActionRow:
+    """🌐 Components V2 language switcher shown on public panels."""
+    langs = settings["languages"]
+    options = [discord.SelectOption(label=LANGUAGES[c][1], value=c, emoji=LANGUAGES[c][0],
+                                    description=i18n.default(c, "choose_language")[:100]) for c in langs]
+    placeholder = "🌐 " + " · ".join(i18n.default(c, "choose_language") for c in langs)
+    return ui.ActionRow(ui.Select(custom_id=f"tks:lang:{panel_id}", placeholder=placeholder[:150], options=options))
+
+
+def panel_view(panel: dict, types: list[dict], settings: dict, lang: Optional[str] = None) -> ui.LayoutView:
+    """Public panel (lang=None, default language + 🌐 selector) or ephemeral translated copy (lang set)."""
+    shown_lang = lang or settings["default_language"]
+    panel = i18n.localize_panel(panel, shown_lang)
+    types = [i18n.localize_type(t, shown_lang) for t in types if t["enabled"]]
+    lang_arg = i18n.index_of(lang) if lang else None
+    selector = (lang is None and settings.get("language_selector", True) and len(settings["languages"]) > 1
+                and panel.get("id"))
+
     color = parse_color(panel.get("color") or settings["accent_color"])
     container = ui.Container(accent_colour=color)
     text = f"# {panel['title']}\n{panel['description']}"[:2200]
@@ -92,7 +111,7 @@ def panel_view(panel: dict, types: list[dict], settings: dict) -> ui.LayoutView:
     if panel.get("image_url"):
         container.add_item(ui.MediaGallery(discord.MediaGalleryItem(panel["image_url"])))
 
-    types = [t for t in types if t["enabled"]]
+    max_buttons = 20 if selector else 25  # Components V2: 40 components max per message
     if types:
         container.add_item(ui.Separator(spacing=discord.SeparatorSpacing.large))
         if panel.get("mode") == "select":
@@ -102,27 +121,29 @@ def panel_view(panel: dict, types: list[dict], settings: dict) -> ui.LayoutView:
                                      emoji=t.get("emoji") or None)
                 for t in types[:25]
             ]
-            select = ui.Select(custom_id=f"tks:open:{panel['id']}", placeholder=panel.get("placeholder")
-                               or "Choisis le type de ticket…", options=options)
-            container.add_item(ui.ActionRow(select))
+            custom_id = f"tks:open:{panel['id']}" + (f":{lang_arg}" if lang_arg is not None else "")
+            container.add_item(ui.ActionRow(ui.Select(custom_id=custom_id, placeholder=panel.get("placeholder")
+                                                      or "…", options=options)))
         else:
-            # Optional per-type description list above the buttons
             described = [f"{t.get('emoji') or '•'} **{t['name']}** — {t['description']}"
                          for t in types if t.get("description")]
             if described:
                 container.add_item(ui.TextDisplay("\n".join(described)[:1500]))
-            for i in range(0, min(len(types), 25), 5):
+            for i in range(0, min(len(types), max_buttons), 5):
                 row = ui.ActionRow()
                 for t in types[i:i + 5]:
                     row.add_item(_button("open", t["id"], t["name"][:80],
                                          BUTTON_STYLES.get(t.get("button_style"), discord.ButtonStyle.primary),
-                                         emoji=t.get("emoji")))
+                                         emoji=t.get("emoji"), arg=lang_arg))
                 container.add_item(row)
     else:
         container.add_item(ui.TextDisplay("-# Aucun type de ticket n'est configuré pour ce panel."))
 
     if panel.get("footer"):
         container.add_item(ui.TextDisplay(f"-# {panel['footer']}"))
+    if selector:
+        container.add_item(ui.Separator(visible=False))
+        container.add_item(language_select(panel["id"], settings))
     return _view(container)
 
 
@@ -130,9 +151,15 @@ def panel_view(panel: dict, types: list[dict], settings: dict) -> ui.LayoutView:
 
 def ticket_view(ticket: dict, ttype: dict | None, owner: discord.abc.User | None, settings: dict,
                 welcome: str, mentions: str | None = None) -> ui.LayoutView:
-    color = parse_color((ttype or {}).get("color") or settings["accent_color"])
-    emoji = (ttype or {}).get("emoji") or "🎫"
-    type_name = (ttype or {}).get("name", "Ticket")
+    lang = ticket.get("language") or settings["default_language"]
+
+    def tr(key: str, **kw) -> str:
+        return i18n.t(settings, lang, key, **kw)
+
+    ltype = i18n.localize_type(ttype, lang) or {}
+    color = parse_color(ltype.get("color") or settings["accent_color"])
+    emoji = ltype.get("emoji") or "🎫"
+    type_name = ltype.get("name", "Ticket")
     tid = ticket["id"]
 
     container = ui.Container(accent_colour=color)
@@ -148,27 +175,29 @@ def ticket_view(ticket: dict, ttype: dict | None, owner: discord.abc.User | None
         for qa in ticket["answers"]:
             answer = "\n".join(f"> {line}" for line in (qa.get("answer") or "—").splitlines()) or "> —"
             blocks.append(f"**{qa.get('question')}**\n{answer}")
-        container.add_item(ui.TextDisplay("\n".join(blocks)[:3500]))
+        container.add_item(ui.TextDisplay("\n".join(blocks)[:3000]))
 
     container.add_item(ui.Separator())
-    p_emoji, p_name = PRIORITIES.get(ticket.get("priority") or "normal", PRIORITIES["normal"])
-    claimed = f"<@{ticket['claimed_by']}>" if ticket.get("claimed_by") else "*Personne pour l'instant*"
-    container.add_item(ui.TextDisplay(
-        f"**Ouvert par** <@{ticket['owner_id']}> • {ts(ticket['created_at'], 'R')}\n"
-        f"**Pris en charge par** {claimed}\n"
-        f"**Priorité** {p_emoji} {p_name}"
-    ))
+    prio = ticket.get("priority") or "normal"
+    p_emoji = PRIORITIES.get(prio, PRIORITIES["normal"])[0]
+    claimed = f"<@{ticket['claimed_by']}>" if ticket.get("claimed_by") else tr("nobody")
+    status = (f"**{tr('opened_by')}** <@{ticket['owner_id']}> • {ts(ticket['created_at'], 'R')}\n"
+              f"**{tr('claimed_by')}** {claimed}\n"
+              f"**{tr('priority')}** {p_emoji} {tr('prio_' + prio)}")
+    if len(settings["languages"]) > 1:
+        status += f"\n**{tr('language')}** {i18n.label(lang)}"
+    container.add_item(ui.TextDisplay(status))
 
     row = ui.ActionRow()
     if ticket.get("claimed_by"):
-        row.add_item(_button("unclaim", tid, "Libérer", discord.ButtonStyle.secondary, "↩️"))
+        row.add_item(_button("unclaim", tid, tr("btn_unclaim"), discord.ButtonStyle.secondary, "↩️"))
     else:
-        row.add_item(_button("claim", tid, "Prendre en charge", discord.ButtonStyle.success, "🙋"))
-    row.add_item(_button("close", tid, "Fermer", discord.ButtonStyle.danger, "🔒"))
+        row.add_item(_button("claim", tid, tr("btn_claim"), discord.ButtonStyle.success, "🙋"))
+    row.add_item(_button("close", tid, tr("btn_close"), discord.ButtonStyle.danger, "🔒"))
     if settings.get("allow_member_closerequest", True):
-        row.add_item(_button("creq", tid, "Demander la fermeture", discord.ButtonStyle.secondary, "📨"))
+        row.add_item(_button("creq", tid, tr("btn_close_request"), discord.ButtonStyle.secondary, "📨"))
     container.add_item(row)
-    container.add_item(ui.TextDisplay("-# Seul le staff peut fermer un ticket. Membres : utilisez /closerequest."))
+    container.add_item(ui.TextDisplay(f"-# {tr('ticket_footer')}"))
 
     items: list[ui.Item] = []
     if mentions:
@@ -177,15 +206,16 @@ def ticket_view(ticket: dict, ttype: dict | None, owner: discord.abc.User | None
     return _view(*items)
 
 
-def close_request_view(ticket: dict, requester: discord.abc.User, text: str) -> ui.LayoutView:
+def close_request_view(ticket: dict, requester: discord.abc.User, text: str, settings: dict) -> ui.LayoutView:
+    lang = ticket.get("language")
     tid = ticket["id"]
     container = ui.Container(
-        ui.TextDisplay(f"### 📨 Demande de fermeture\n{text}"),
+        ui.TextDisplay(f"### 📨 {i18n.t(settings, lang, 'close_request_title')}\n{text}"),
         ui.ActionRow(
-            _button("creqok", tid, "Valider et fermer", discord.ButtonStyle.danger, "🔒"),
-            _button("creqno", tid, "Refuser", discord.ButtonStyle.secondary, "✖️"),
+            _button("creqok", tid, i18n.t(settings, lang, "btn_accept_close"), discord.ButtonStyle.danger, "🔒"),
+            _button("creqno", tid, i18n.t(settings, lang, "btn_deny_close"), discord.ButtonStyle.secondary, "✖️"),
         ),
-        ui.TextDisplay(f"-# Demandée par {requester} • seul le staff peut répondre"),
+        ui.TextDisplay(f"-# {i18n.t(settings, lang, 'close_request_footer', user=str(requester))}"),
         accent_colour=COLOR_WARN,
     )
     return _view(container)
@@ -221,24 +251,26 @@ def delete_confirm_view(ticket: dict) -> ui.LayoutView:
     ))
 
 
-def dm_close_view(text: str, file_name: str | None, guild: discord.Guild) -> ui.LayoutView:
+def dm_close_view(text: str, file_name: str | None, guild: discord.Guild, settings: dict,
+                  lang: Optional[str]) -> ui.LayoutView:
     container = ui.Container(accent_colour=COLOR_INFO)
-    header = ui.TextDisplay(f"### 📁 Ticket fermé — {guild.name}\n{text}")
+    header = ui.TextDisplay(f"### {i18n.t(settings, lang, 'dm_title', guild=guild.name)}\n{text}")
     if guild.icon:
         container.add_item(ui.Section(header, accessory=ui.Thumbnail(guild.icon.url)))
     else:
         container.add_item(header)
     if file_name:
         container.add_item(ui.File(f"attachment://{file_name}"))
-        container.add_item(ui.TextDisplay("-# Télécharge le fichier puis ouvre-le dans ton navigateur."))
+        container.add_item(ui.TextDisplay(f"-# {i18n.t(settings, lang, 'dm_download')}"))
     return _view(container)
 
 
-def rating_view(ticket: dict, text: str) -> ui.LayoutView:
+def rating_view(ticket: dict, text: str, settings: dict) -> ui.LayoutView:
     row = ui.ActionRow(*[
         _button("rate", ticket["id"], "⭐" * n, discord.ButtonStyle.secondary, arg=n) for n in range(1, 6)
     ])
-    return _view(ui.Container(ui.TextDisplay(f"### ⭐ Ton avis compte\n{text}"), row, accent_colour=COLOR_WARN))
+    title = i18n.t(settings, ticket.get("language"), "rating_title")
+    return _view(ui.Container(ui.TextDisplay(f"### {title}\n{text}"), row, accent_colour=COLOR_WARN))
 
 
 def blacklist_card(entry: dict, user: discord.abc.User | None, title: str, color: int = COLOR_ERR,

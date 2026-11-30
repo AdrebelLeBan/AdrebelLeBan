@@ -6,7 +6,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from core import layouts
+from core import i18n, layouts
 from core.bot import TicketBot
 from core.service import PO, BOT_PERMS, TicketError
 from core.utils import fmt, human_duration, is_any_staff, is_staff, ts
@@ -117,7 +117,10 @@ class Tickets(commands.Cog):
             ticket = {**loaded[0], "priority": niveau.value}
             await self.bot.db.update_ticket(ticket["id"], priority=niveau.value)
             await self.s.refresh_control(interaction.guild, ticket)
-            await self.s.reply(interaction, layouts.ok(f"Priorité définie sur **{niveau.name}**."), ephemeral=False)
+            text = self.s.tr(loaded[1], ticket, "priority_set",
+                             priority=f"{layouts.PRIORITIES[niveau.value][0]} "
+                                      f"{self.s.tr(loaded[1], ticket, 'prio_' + niveau.value)}")
+            await self.s.reply(interaction, layouts.ok(text), ephemeral=False)
 
     @ticket.command(name="move", description="Déplacer le ticket vers un autre type/catégorie")
     @app_commands.describe(type="Nouveau type de ticket")
@@ -141,8 +144,9 @@ class Tickets(commands.Cog):
         await interaction.channel.edit(category=category,
                                        overwrites=self.s.build_overwrites(guild, ticket, new_type, settings))
         await self.s.refresh_control(guild, ticket)
-        await interaction.channel.send(view=layouts.notice(
-            f"📦 Ticket déplacé vers **{new_type['name']}** par {interaction.user.mention}."))
+        shown = i18n.localize_type(new_type, ticket.get("language"))
+        await interaction.channel.send(view=layouts.notice(self.s.tr(
+            settings, ticket, "ticket_moved", type=shown["name"], staff=interaction.user.mention)))
         await self.bot.db.log(guild.id, "move", interaction.user.id, ticket["id"], new_type["name"])
         await self.s.reply(interaction, layouts.ok("Ticket déplacé."))
 
@@ -151,6 +155,21 @@ class Tickets(commands.Cog):
         types = await self.bot.db.get_types(interaction.guild_id, enabled_only=True)
         return [app_commands.Choice(name=t["name"][:100], value=t["id"])
                 for t in types if current.lower() in t["name"].lower()][:25]
+
+    @ticket.command(name="language", description="Changer la langue du ticket")
+    @app_commands.describe(langue="Langue utilisée par le bot dans ce ticket")
+    async def language(self, interaction: discord.Interaction, langue: str):
+        loaded = await self.s.load_by_channel(interaction, "staff")
+        if loaded:
+            await interaction.response.defer(ephemeral=True)
+            await self.s.set_language(interaction.guild, loaded[0], langue, interaction.user)
+            await self.s.reply(interaction, layouts.ok(f"Langue du ticket : {i18n.label(langue)}"))
+
+    @language.autocomplete("langue")
+    async def language_autocomplete(self, interaction: discord.Interaction, current: str):
+        settings = await self.bot.db.get_settings(interaction.guild_id)
+        return [app_commands.Choice(name=i18n.label(c), value=c) for c in settings["languages"]
+                if current.lower() in i18n.label(c).lower()][:25]
 
     @ticket.command(name="info", description="Informations sur ce ticket")
     async def info(self, interaction: discord.Interaction):
@@ -161,6 +180,7 @@ class Tickets(commands.Cog):
         first = human_duration(t["first_response_at"] - t["created_at"]) if t["first_response_at"] else "—"
         await self.s.reply(interaction, layouts.card(f"🎫 Ticket #{t['number']:04d}", [
             f"**Type** {(ttype or {}).get('name', '—')}", f"**Statut** {t['status']}",
+            f"**Langue** {i18n.label(t.get('language') or loaded[1]['default_language'])}",
             f"**Propriétaire** <@{t['owner_id']}>",
             "**Claim** " + (f"<@{t['claimed_by']}>" if t["claimed_by"] else "—"),
             "**Participants** " + (", ".join(f"<@{u}>" for u in t["participants"]) or "—"),

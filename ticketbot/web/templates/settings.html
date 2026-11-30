@@ -16,10 +16,34 @@
     <div class="field"><label>Salon des transcriptions</label>{{ channel_select("transcript_channel_id", text_channels, s.transcript_channel_id) }}</div>
   </div>
 </div>
+<div class="card"><h3>🌐 Langues</h3>
+  <small class="muted">Chaque ticket a sa propre langue : formulaire, message d'accueil, boutons, notifications, MP, note et transcription sont traduits.
+  Avec plusieurs langues, le panel affiche un menu 🌐 qui montre au membre une version du panel traduite et visible de lui seul (Components V2).</small>
+  <div class="grid two" style="margin-top:10px">
+    <div class="field"><label>Langues proposées</label>
+      <div class="picker-list">{% for code, (flag, name) in languages.items() %}
+        <label class="chip"><input type="checkbox" name="languages" value="{{ code }}" {{ 'checked' if code in s.languages }}>{{ flag }} {{ name }}</label>{% endfor %}
+      </div></div>
+    <div class="field"><label>Langue par défaut</label><select name="default_language">
+      {% for code, (flag, name) in languages.items() %}<option value="{{ code }}" {{ 'selected' if code == s.default_language }}>{{ flag }} {{ name }}</option>{% endfor %}
+    </select><small>Utilisée pour le panel public et quand la langue du membre n'est pas proposée.</small></div>
+  </div>
+  <div class="toggles">
+    {{ toggle("auto_detect_language", s.auto_detect_language, "Détecter la langue Discord du membre", "Un clic direct sur le panel public ouvre le ticket dans la langue du client Discord du membre (si elle est proposée).") }}
+    {{ toggle("language_selector", s.language_selector, "Menu 🌐 sur les panels", "Affiché seulement si au moins 2 langues sont proposées.") }}
+  </div>
+  <h4>Staff par langue</h4>
+  <small class="muted">Ces rôles sont ajoutés comme staff (et mentionnés à l'ouverture si l'option est active) uniquement sur les tickets de leur langue.</small>
+  <div class="grid three">
+  {% for code in s.languages %}
+    <div class="field"><label>{{ lang_label(code) }}</label>{{ picker("lang_roles_" ~ code, roles, s.language_role_ids.get(code, [])) }}</div>
+  {% endfor %}
+  </div>
+</div>
 <div class="card"><h3>🎫 Tickets</h3>
   <div class="grid three">
     <div class="field"><label>Tickets ouverts max / membre</label><input type="number" name="max_open_tickets" min="0" max="50" value="{{ s.max_open_tickets }}"><small>0 = illimité</small></div>
-    <div class="field"><label>Nom des salons</label><input name="channel_name_template" value="{{ s.channel_name_template }}"><small>{number} {type} {user} {priority}</small></div>
+    <div class="field"><label>Nom des salons</label><input name="channel_name_template" value="{{ s.channel_name_template }}"><small>{number} {type} {user} {priority} {lang}</small></div>
     <div class="field"><label>Nom une fois archivé</label><input name="closed_name_template" value="{{ s.closed_name_template }}"></div>
     <div class="field"><label>Couleur par défaut</label><input type="color" name="accent_color" value="{{ s.accent_color }}"></div>
   </div>

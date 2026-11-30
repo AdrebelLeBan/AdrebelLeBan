@@ -2,19 +2,30 @@
 {% block title %}Messages{% endblock %}
 {% block crumbs %}{{ guild.name }} › Messages{% endblock %}
 {% block content %}
-<p class="muted">Tous les textes envoyés par le bot. Markdown Discord supporté (<code>**gras**</code>, <code>-# petit</code>, <code>## titre</code>…). Les variables entre accolades sont remplacées automatiquement.</p>
+<div class="filters"><div class="tabs">
+{% for code in s.languages %}<a class="{{ 'active' if code == lang }}" href="?lang={{ code }}">{{ lang_label(code) }}</a>{% endfor %}
+</div>
+{% if s.languages|length < languages|length %}<small class="muted">Active d'autres langues dans Paramètres › Langues.</small>{% endif %}</div>
+<p class="muted">Textes envoyés par le bot en <b>{{ lang_label(lang) }}</b>. Un champ vide reprend la traduction intégrée (affichée en gris). Markdown Discord supporté (<code>**gras**</code>, <code>-# petit</code>…). Les variables entre accolades sont remplacées automatiquement.</p>
 <form method="post" class="stack">
-<input type="hidden" name="csrf" value="{{ csrf }}">
-{% for key, (label, vars) in labels.items() %}
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="lang" value="{{ lang }}">
+<h3>💬 Messages</h3>
+{% for key in message_keys %}{% set label, vars = labels[key] %}
 <div class="card field">
   <label>{{ label }}</label>
   {% if vars %}<small>Variables : {% for v in vars.split() %}<code>{{ v }}</code> {% endfor %}</small>{% endif %}
-  <textarea name="m_{{ key }}" rows="3" placeholder="{{ defaults[key] }}">{{ messages[key] }}</textarea>
+  <textarea name="m_{{ key }}" rows="3" placeholder="{{ default(key) }}">{{ custom.get(key, '') }}</textarea>
 </div>
 {% endfor %}
+<details class="card"><summary><b>🧩 Interface (boutons, formulaires, transcription…)</b> — {{ ui_keys|length }} textes</summary>
+<div class="grid two" style="margin-top:12px">
+{% for key in ui_keys %}
+  <div class="field"><label><code>{{ key }}</code></label><input name="m_{{ key }}" value="{{ custom.get(key, '') }}" placeholder="{{ default(key) }}"></div>
+{% endfor %}
+</div></details>
 <div class="sticky-actions">
-  <button class="btn primary">💾 Enregistrer</button>
-  <button class="btn ghost" name="reset" value="all" onclick="return confirm('Rétablir tous les messages par défaut ?')">Réinitialiser</button>
+  <button class="btn primary">💾 Enregistrer ({{ lang_label(lang) }})</button>
+  <button class="btn ghost" name="reset" value="lang" onclick="return confirm('Rétablir les traductions intégrées pour cette langue ?')">Réinitialiser cette langue</button>
 </div>
 </form>
 {% endblock %}

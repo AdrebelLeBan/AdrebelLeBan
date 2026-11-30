@@ -25,6 +25,9 @@
     {% set maxc = (stats.per_type|map(attribute='count')|max) if stats.per_type else 1 %}
     {% for r in stats.per_type %}<div class="bar"><span>{{ r.name or 'Type supprimé' }}</span><div><i style="width: {{ (r.count / maxc * 100)|round }}%"></i></div><b>{{ r.count }}</b></div>
     {% else %}<p class="muted">Aucun ticket.</p>{% endfor %}
+    {% if stats.per_language|length > 1 %}<h3 style="margin-top:18px">🌐 Par langue</h3>
+    {% set maxl = stats.per_language|map(attribute='count')|max %}
+    {% for r in stats.per_language %}<div class="bar"><span>{{ lang_label(r.language) if r.language in languages else '—' }}</span><div><i style="width: {{ (r.count / maxl * 100)|round }}%"></i></div><b>{{ r.count }}</b></div>{% endfor %}{% endif %}
   </div>
 </div>
 <div class="card"><h3>🕒 Derniers tickets</h3>

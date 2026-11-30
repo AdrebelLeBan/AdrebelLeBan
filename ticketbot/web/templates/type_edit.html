@@ -44,6 +44,20 @@
       <td><input type="checkbox" name="q{{ i }}_required" {{ 'checked' if q.required is not defined or q.required }}></td></tr>
   {% endfor %}</table>
 </div>
+{% for code in other_langs %}{% set tr = t.translations.get(code, {}) %}
+<details class="card" {{ 'open' if tr }}><summary><b>🌐 Traduction {{ lang_label(code) }}</b> <small class="muted" style="display:inline">— vide = texte par défaut</small></summary>
+  <div class="grid two" style="margin-top:12px">
+    <div class="field"><label>Nom</label><input name="tr_{{ code }}_name" maxlength="80" value="{{ tr.name or '' }}" placeholder="{{ t.name }}"></div>
+    <div class="field"><label>Description</label><input name="tr_{{ code }}_description" maxlength="100" value="{{ tr.description or '' }}" placeholder="{{ t.description or '' }}"></div>
+  </div>
+  <div class="field"><label>Message d'accueil</label><textarea name="tr_{{ code }}_welcome_message" rows="3" placeholder="Vide = message d'accueil {{ lang_label(code) }} des Messages">{{ tr.welcome_message or '' }}</textarea></div>
+  <table class="q"><tr><th>Question traduite</th><th>Placeholder traduit</th></tr>
+  {% for q in questions %}{% set i = loop.index0 %}{% set tq = (tr.questions or [])[i] if (tr.questions or [])|length > i else {} %}
+    <tr><td><input name="tr_{{ code }}_q{{ i }}_label" maxlength="45" value="{{ tq.label or '' }}" placeholder="{{ q.label or '—' }}"></td>
+        <td><input name="tr_{{ code }}_q{{ i }}_placeholder" maxlength="100" value="{{ tq.placeholder or '' }}" placeholder="{{ q.placeholder or '' }}"></td></tr>
+  {% endfor %}</table>
+</details>
+{% endfor %}
 <div class="sticky-actions">
   <button class="btn primary" name="action" value="save">💾 Enregistrer</button>
   {% if tid != 'new' %}<button class="btn danger" name="action" value="delete" formnovalidate onclick="return confirm('Supprimer ce type ? Les tickets existants sont conservés.')">Supprimer</button>{% endif %}

@@ -23,6 +23,16 @@
     {% else %}<em class="muted">Crée d'abord un type de ticket.</em>{% endfor %}</div>
   </div>
 </div>
+{% for code in other_langs %}{% set tr = p.translations.get(code, {}) %}
+<details class="card" {{ 'open' if tr }}><summary><b>🌐 Traduction {{ lang_label(code) }}</b> <small class="muted" style="display:inline">— affichée quand le membre choisit cette langue dans le menu 🌐</small></summary>
+  <div class="field" style="margin-top:12px"><label>Titre</label><input name="tr_{{ code }}_title" maxlength="200" value="{{ tr.title or '' }}" placeholder="{{ p.title }}"></div>
+  <div class="field"><label>Description</label><textarea name="tr_{{ code }}_description" rows="4" placeholder="{{ p.description }}">{{ tr.description or '' }}</textarea></div>
+  <div class="grid two">
+    <div class="field"><label>Placeholder du menu</label><input name="tr_{{ code }}_placeholder" value="{{ tr.placeholder or '' }}"></div>
+    <div class="field"><label>Pied de page</label><input name="tr_{{ code }}_footer" value="{{ tr.footer or '' }}"></div>
+  </div>
+</details>
+{% endfor %}
 <div class="sticky-actions">
   <button class="btn" name="action" value="save">💾 Enregistrer</button>
   <button class="btn primary" name="action" value="publish">🚀 Enregistrer &amp; publier</button>
@@ -37,6 +47,7 @@
 </div>
 <script>
 const f=document.getElementById('pf'),pv=document.getElementById('pv');
+const LANGS={{ settings.languages|map('string')|list|tojson }}.map(c=>({{ languages|tojson }})[c][1]),SELECTOR={{ 'true' if settings.language_selector else 'false' }};
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const md=s=>esc(s).replace(/^### (.*)$/gm,'<h4>$1</h4>').replace(/^## (.*)$/gm,'<h3>$1</h3>').replace(/^# (.*)$/gm,'<h2>$1</h2>')
  .replace(/^-# (.*)$/gm,'<small>$1</small>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i>$1</i>').replace(/`(.+?)`/g,'<code>$1</code>').replace(/\n/g,'<br>');
@@ -51,6 +62,7 @@ function render(){
     else{const d=types.filter(t=>t.desc).map(t=>(t.emoji&&!t.emoji.startsWith('<')?t.emoji:'•')+' <b>'+esc(t.name)+'</b> — '+esc(t.desc)).join('<br>');if(d)h+='<div>'+d+'</div>';
       h+='<div class="dc-row">'+types.map(t=>'<span class="dc-btn '+t.style+'">'+(t.emoji&&!t.emoji.startsWith('<')?t.emoji+' ':'')+esc(t.name)+'</span>').join('')+'</div>';}}
   if(v('footer'))h+='<small>'+esc(v('footer'))+'</small>';
+  if(LANGS.length>1&&SELECTOR)h+='<div class="dc-select">🌐 '+LANGS.map(esc).join(' · ')+'<span>⌄</span></div>';
   pv.innerHTML=h;
 }
 f.addEventListener('input',render);f.addEventListener('change',render);render();
