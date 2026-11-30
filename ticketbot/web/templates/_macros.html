@@ -1,0 +1,34 @@
+{% macro picker(name, items, selected, kind="role") -%}
+<div class="picker">
+  <input type="search" class="picker-search" placeholder="Filtrer…" oninput="for(const l of this.parentNode.querySelectorAll('label'))l.style.display=l.textContent.toLowerCase().includes(this.value.toLowerCase())?'':'none'">
+  <div class="picker-list">
+  {% for it in items %}
+    <label class="chip">
+      <input type="checkbox" name="{{ name }}" value="{{ it.id }}" {{ 'checked' if it.id in selected }}>
+      {% if kind == "role" %}<span class="dot" style="background: {{ '#%06x' % it.color.value if it.color.value else '#99aab5' }}"></span>{{ it.name }}
+      {% elif kind == "category" %}📁 {{ it.name }} <small>({{ it.channels|length }}/50)</small>
+      {% else %}# {{ it.name }}{% endif %}
+    </label>
+  {% else %}<em class="muted">Aucun élément.</em>
+  {% endfor %}
+  </div>
+</div>
+{%- endmacro %}
+
+{% macro channel_select(name, channels, selected, empty="— Aucun —") -%}
+<select name="{{ name }}">
+  <option value="">{{ empty }}</option>
+  {% for c in channels %}
+  <option value="{{ c.id }}" {{ 'selected' if selected and c.id == selected|int }}>{% if c.category %}{{ c.category.name }} › {% endif %}#{{ c.name }}</option>
+  {% endfor %}
+</select>
+{%- endmacro %}
+
+{% macro toggle(name, checked, label, hint="") -%}
+<label class="toggle"><input type="checkbox" name="{{ name }}" {{ 'checked' if checked }}><span class="slider"></span>
+<span><b>{{ label }}</b>{% if hint %}<small>{{ hint }}</small>{% endif %}</span></label>
+{%- endmacro %}
+
+{% macro status_badge(s) -%}
+<span class="badge {{ s }}">{{ {'open':'Ouvert','closed':'Archivé','deleted':'Supprimé'}.get(s, s) }}</span>
+{%- endmacro %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
+{% block title %}Tickets{% endblock %}
+{% block crumbs %}{{ guild.name }} › Tickets{% endblock %}
+{% block content %}
+<form class="filters" method="get">
+  <div class="tabs">{% for k, n in [('open','Ouverts'),('closed','Archivés'),('deleted','Supprimés'),('all','Tous')] %}
+    <a class="{{ 'active' if status == k }}" href="?status={{ k }}{% if owner %}&user={{ owner }}{% endif %}">{{ n }}</a>{% endfor %}</div>
+  <input type="hidden" name="status" value="{{ status }}">
+  <input name="user" value="{{ owner }}" placeholder="Filtrer par ID membre"><button class="btn sm">Filtrer</button>
+</form>
+<table class="card"><tr><th>#</th><th>Type</th><th>Membre</th><th>Claim</th><th>Priorité</th><th>Statut</th><th>Ouvert</th><th>Note</th></tr>
+{% for t in tickets %}
+<tr class="link" onclick="location='/g/{{ guild.id }}/tickets/{{ t.id }}'">
+<td>{{ '%04d'|format(t.number) }}</td><td>{{ types[t.type_id].name if t.type_id in types else '—' }}</td>
+<td><img class="av" src="{{ user_avatar(t.owner_id) }}"> {{ user_name(t.owner_id) }}</td><td>{{ user_name(t.claimed_by) }}</td>
+<td>{{ priorities[t.priority][0] }} {{ priorities[t.priority][1] }}</td><td>{{ status_badge(t.status) }}</td><td>{{ fmt_ts(t.created_at) }}</td>
+<td>{{ '⭐' * t.rating if t.rating else '—' }}</td></tr>
+{% else %}<tr><td colspan="8" class="muted">Aucun ticket.</td></tr>{% endfor %}</table>
+<div class="pager">{% if page > 1 %}<a class="btn sm" href="?status={{ status }}&user={{ owner }}&page={{ page - 1 }}">← Précédent</a>{% endif %}
+{% if tickets|length == 50 %}<a class="btn sm" href="?status={{ status }}&user={{ owner }}&page={{ page + 1 }}">Suivant →</a>{% endif %}</div>
+{% endblock %}

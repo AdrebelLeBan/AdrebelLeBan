@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Types de tickets{% endblock %}
+{% block crumbs %}{{ guild.name }} › Types de tickets{% endblock %}
+{% block content %}
+<div class="row-between"><p class="muted">Chaque type a ses propres catégories Discord, son staff, ses questions et son message d'accueil.</p>
+<a class="btn primary" href="/g/{{ guild.id }}/types/new">➕ Nouveau type</a></div>
+<div class="grid cards">
+{% for t in types %}
+  <a class="card type {{ '' if t.enabled else 'disabled' }}" href="/g/{{ guild.id }}/types/{{ t.id }}" style="border-left-color: {{ t.color or '#5865f2' }}">
+    <div class="type-emoji">{{ t.emoji if t.emoji and not t.emoji.startswith('<') else '🎫' }}</div>
+    <div><b>{{ t.name }}</b>{% if not t.enabled %} <span class="badge deleted">désactivé</span>{% endif %}
+      <small class="muted">{{ t.description or '' }}</small>
+      <small>{{ t.discord_category_ids|length }} catégorie(s) · {{ t.questions|length }} question(s) · {{ t.staff_role_ids|length }} rôle(s) staff</small>
+    </div>
+  </a>
+{% else %}<p class="muted">Aucun type. Crée ton premier type de ticket (ex. Support, Signalement, Partenariat…).</p>{% endfor %}
+</div>
+{% endblock %}

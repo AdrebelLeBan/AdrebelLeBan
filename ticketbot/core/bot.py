@@ -1,0 +1,100 @@
+from __future__ import annotations
+
+import logging
+
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+from . import layouts
+from .config import config
+from .database import Database
+from .interactions import PanelSelect, TicketButton
+from .service import TicketError, TicketService
+from .utils import is_staff
+
+log = logging.getLogger("tickets")
+
+COGS = ("cogs.tickets", "cogs.blacklist", "cogs.admin", "cogs.tasks")
+
+
+class TicketBot(commands.Bot):
+    def __init__(self):
+        intents = discord.Intents.default()
+        intents.members = True           # dashboard permission checks + overwrites
+        intents.message_content = True  # transcripts
+        super().__init__(command_prefix=commands.when_mentioned, intents=intents,
+                         allowed_mentions=discord.AllowedMentions(everyone=False, roles=False, users=True))
+        self.db = Database(config.DATABASE_PATH)
+        self.tickets: TicketService | None = None
+        self.web_runner = None
+
+    async def setup_hook(self) -> None:
+        await self.db.connect()
+        self.tickets = TicketService(self)
+        await self.tickets.load()
+        self.add_dynamic_items(TicketButton, PanelSelect)
+        self.tree.on_error = self.on_app_command_error
+        for cog in COGS:
+            await self.load_extension(cog)
+
+        from web.server import start_web
+        self.web_runner = await start_web(self)
+
+        if config.DEV_GUILD_ID:
+            guild = discord.Object(config.DEV_GUILD_ID)
+            self.tree.copy_global_to(guild=guild)
+            await self.tree.sync(guild=guild)
+        else:
+            await self.tree.sync()
+        log.info("Slash commands synchronisées")
+
+    async def on_ready(self) -> None:
+        log.info("Connecté en tant que %s (%s) sur %d serveur(s)", self.user, self.user.id, len(self.guilds))
+        await self.change_presence(activity=discord.Activity(type=discord.ActivityType.watching, name="les tickets 🎫"))
+
+    async def close(self) -> None:
+        if self.web_runner:
+            await self.web_runner.cleanup()
+        await self.db.close()
+        await super().close()
+
+    # ---------------------------------------------------------- activity tracking
+    async def on_message(self, message: discord.Message) -> None:
+        if message.author.bot or not message.guild:
+            return
+        ticket_id = self.tickets.open_channels.get(message.channel.id)
+        if ticket_id is None:
+            return
+        ticket = await self.db.get_ticket(ticket_id)
+        if not ticket:
+            return
+        settings = await self.db.get_settings(message.guild.id)
+        ttype = await self.db.get_type(ticket["type_id"]) if ticket["type_id"] else None
+        by_staff = message.author.id != ticket["owner_id"] and isinstance(message.author, discord.Member) \
+            and is_staff(message.author, settings, ttype, config.OWNER_IDS)
+        await self.db.touch_ticket(message.channel.id, by_staff)
+
+    async def on_guild_channel_delete(self, channel: discord.abc.GuildChannel) -> None:
+        ticket = await self.db.get_ticket_by_channel(channel.id)
+        if ticket and ticket["status"] != "deleted":
+            await self.db.update_ticket(ticket["id"], status="deleted")
+            self.tickets.open_channels.pop(channel.id, None)
+            await self.db.log(channel.guild.id, "channel_deleted", None, ticket["id"])
+
+    # ---------------------------------------------------------- errors
+    async def on_app_command_error(self, interaction: discord.Interaction, error: app_commands.AppCommandError):
+        original = getattr(error, "original", error)
+        if isinstance(original, TicketError):
+            text = str(original)
+        elif isinstance(error, app_commands.CheckFailure):
+            text = str(error) or "Tu n'as pas la permission d'utiliser cette commande."
+        elif isinstance(error, app_commands.CommandOnCooldown):
+            text = f"Doucement ! Réessaie dans {error.retry_after:.0f}s."
+        else:
+            log.exception("Erreur de commande", exc_info=original)
+            text = "Une erreur inattendue est survenue."
+        try:
+            await TicketService.reply(interaction, layouts.error(text))
+        except discord.HTTPException:
+            pass

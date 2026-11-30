@@ -1,0 +1,126 @@
+# 🎫 TicketBot — système de tickets Discord (Components V2 + dashboard web)
+
+Bot de tickets complet en **Python / discord.py 2.7**. **Tous** les messages utilisent les **Components V2**
+(Container, Section, TextDisplay, Thumbnail, MediaGallery, Separator, File) : aucun embed classique.
+Toute la configuration se fait depuis une **interface web** (connexion Discord OAuth2) qui tourne dans le même processus que le bot.
+
+## ✨ Fonctionnalités
+
+| Domaine | Détails |
+|---|---|
+| **Types de tickets** | Illimités, chacun avec emoji, couleur, style de bouton, staff dédié, rôles mentionnés, rôles requis, message d'accueil, nom de salon, **formulaire de 5 questions max** (modal) |
+| **Répartition en catégories** | Chaque type a **ses propres catégories Discord**. Plusieurs catégories par type = débordement automatique quand l'une atteint 50 salons ; si toutes sont pleines, une nouvelle catégorie est créée et enregistrée |
+| **Panels** | Boutons (jusqu'à 25) ou menu déroulant, titre, description markdown, image, miniature, couleur, pied de page. **Aperçu en direct** dans le dashboard, publication et mise à jour en un clic |
+| **Claim** | Bouton et `/claim`, `/unclaim`, `/ticket transfer`. Option « verrouiller après claim » : les autres membres du staff lisent mais n'écrivent plus |
+| **Fermeture** | **Seul le staff peut fermer.** Les membres passent par `/closerequest` (ou le bouton) et le staff valide ou refuse. Raison optionnelle ou obligatoire (réglable) |
+| **Transcription** | HTML autonome au style Discord (images de moins de 1,5 Mo intégrées en base64, donc elle reste lisible même si le CDN expire). **Envoyée automatiquement en MP** au membre, copiée dans un salon dédié, consultable sur le dashboard |
+| **Archives** | Le salon fermé est **déplacé dans une catégorie d'archives visible uniquement par les admins** (permissions écrasées), puis renommé `ferme-0001`. Plusieurs catégories d'archives sont gérées en débordement |
+| **Réouverture** | Bouton « Réouvrir » dans l'archive et `/reopen`, **réservés aux admins**. Le salon reprend sa catégorie et ses permissions d'origine |
+| **Blacklist** | Stockée en base, **sans rôle**. Temporaire (`30m`, `12h`, `7j`, `2w`, `1mo`) ou définitive (`perm`), **raison obligatoire**, historique complet, levée avec raison, expiration automatique, MP au membre, logs. Accessible par `/blacklist`, clic droit sur un membre (« Blacklist tickets ») ou le dashboard |
+| **Gestion** | `/ticket add/remove/rename/priority/move/info/delete/transcript`, priorités (🟢🔵🟠🔴) |
+| **Automatisations** | Avertissement puis fermeture automatique en cas d'inactivité, suppression des archives après N jours (optionnelle), limite de tickets ouverts par membre |
+| **Satisfaction** | Note de 1 à 5 ⭐ demandée en MP après la fermeture, avec moyenne par membre du staff |
+| **Stats** | Temps de première réponse, temps de résolution, satisfaction, classement du staff, répartition par type (`/stats` et dashboard) |
+| **Tags** | Réponses prédéfinies `/tag nom` avec variables `{user}` `{staff}` `{guild}` |
+| **Messages** | **Tous** les textes du bot sont modifiables depuis le web, avec variables |
+| **Logs** | Salon de logs (Components V2) et journal d'audit consultable sur le web |
+
+### Niveaux d'accès
+- **Admin** : permission Administrateur, *Gérer le serveur* ou un rôle « admin » configuré. A accès à tout : archives, réouverture, suppression, configuration web.
+- **Staff** : rôles staff globaux ou propres à un type. Claim, fermeture, blacklist, onglets Tickets et Blacklist du dashboard.
+- **Membre** : ouvre des tickets et demande leur fermeture (`/closerequest`), mais ne peut **jamais** les fermer lui-même.
+
+## 🚀 Installation
+
+```bash
+cd ticketbot
+python -m venv .venv && source .venv/bin/activate   # Windows : .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env    # puis remplir le fichier
+python run.py
+```
+
+1. Sur le [Developer Portal](https://discord.com/developers/applications), dans l'onglet **Bot**, active les intents **Server Members** et **Message Content** (indispensable pour les transcriptions).
+2. Dans **OAuth2**, ajoute la redirection `OAUTH_REDIRECT_URI` (par ex. `http://localhost:8080/callback`) et copie le Client ID et le Client Secret dans `.env`.
+3. Ouvre `http://localhost:8080`, connecte-toi, puis clique sur **Ajouter le bot**. Les permissions demandées sont : Gérer les salons, Gérer les rôles, Gérer les messages, Envoyer, Joindre des fichiers, etc.
+4. Dans le dashboard, configure dans l'ordre : **Paramètres** (rôles staff et admin, catégories d'archives, logs), **Types de tickets**, **Panels** (« Enregistrer & publier »).
+   Sinon, `/setup` crée en une commande 3 types d'exemple et un panel dans le salon courant.
+
+> ⚠️ Le rôle du bot doit être placé **au-dessus** des rôles staff dans la hiérarchie. En production, sers le dashboard en HTTPS derrière un reverse proxy (nginx ou Caddy) et mets `COOKIE_SECURE=true`.
+
+## 🧾 Commandes
+
+| Commande | Qui | Rôle |
+|---|---|---|
+| `/claim` · `/unclaim` | Staff | Prendre en charge un ticket ou le libérer |
+| `/close [raison]` | Staff | Fermer, transcrire, envoyer en MP et archiver |
+| `/closerequest [raison]` | Membre et staff | Demander la fermeture (le staff valide) |
+| `/reopen` | Admin | Réouvrir un ticket archivé |
+| `/ticket add·remove·rename·transfer·priority·move·info` | Staff | Gestion du ticket courant |
+| `/ticket delete` · `/ticket transcript` | Admin | Suppression définitive, obtention de la transcription |
+| `/blacklist add <membre> <durée> <raison>` | Staff | Sanctionner (temporaire ou `perm`) |
+| `/blacklist remove <membre> <raison>` · `info` · `list` | Staff | Lever une sanction, voir l'historique ou la liste |
+| Clic droit → Applications → **Blacklist tickets** | Staff | Blacklist via un modal |
+| `/tag <nom>` · `/stats` | Staff | Réponse prédéfinie, statistiques |
+| `/setup` · `/panel send` · `/dashboard` | Admin | Configuration express, publication d'un panel, lien vers le dashboard |
+
+## 🗂️ Architecture
+
+```
+ticketbot/
+├── run.py                 # point d'entrée (bot et web dans la même boucle asyncio)
+├── core/
+│   ├── bot.py             # TicketBot : intents, chargement, suivi d'activité, erreurs
+│   ├── service.py         # toute la logique métier (partagée par les commandes, les boutons et le web)
+│   ├── layouts.py         # constructeurs Components V2
+│   ├── interactions.py    # boutons et menus persistants (DynamicItem) et modals
+│   ├── transcript.py      # transcription HTML
+│   ├── database.py        # SQLite (aiosqlite)
+│   ├── settings.py        # réglages et messages par défaut
+│   └── utils.py           # durées, permissions, formatage
+├── cogs/                  # tickets, blacklist, admin, tasks (boucles de fond)
+└── web/                   # aiohttp, Jinja2, CSS
+```
+
+Les boutons utilisent des `custom_id` du type `tkb:<action>:<id>` traités par des `DynamicItem` : ils **continuent de fonctionner après un redémarrage**, sans stockage de vue.
+
+---
+
+## 💡 Idées à ajouter
+
+Idées tirées des fonctionnalités de projets open source connus ([discord-tickets/bot](https://github.com/discord-tickets/bot), [TicketsBot](https://github.com/TicketsBot-cloud), Ticket Tool, ModMail…) et de besoins courants :
+
+**Expérience membre**
+1. **Horaires d'ouverture du support** : message automatique « hors horaires, réponse sous X h », voire blocage de l'ouverture pour certains types.
+2. **Tickets en threads privés** au lieu de salons : pas de limite de 50 par catégorie, plus léger.
+3. **Ticket par MP (modmail)** : le membre écrit au bot et la conversation est relayée dans un salon.
+4. **Mode anonyme du staff** : les réponses partent sous le nom « Support » via un webhook.
+5. **Multi-langue** : FR, EN, ES, etc., détection automatique via `interaction.locale`.
+6. **Questionnaire de sortie** plus riche (modal avec commentaire libre en plus des étoiles).
+7. **Rappel au membre** quand le staff répond pendant qu'il est hors-ligne (MP « Tu as une réponse dans ton ticket »).
+
+**Staff et modération**
+8. **Escalade** : bouton « Escalader » qui ajoute un rôle supérieur et passe la priorité en Urgente.
+9. **Notes internes** visibles seulement par le staff (salon ou thread privé lié au ticket).
+10. **Blacklist par type** (interdire seulement les Partenariats, par exemple) et **paliers automatiques** (3 abus = 7 j, puis définitif).
+11. **Avertissements avant blacklist** (`/ticketwarn`) avec compteur.
+12. **Anti-spam d'ouverture** : cooldown entre deux tickets, détection des tickets vides fermés sans message.
+13. **Auto-assignation** : distribution tournante (round-robin) des tickets au staff disponible.
+14. **Statut du staff** (« disponible » ou « absent ») qui influence l'assignation et les pings.
+15. **SLA** : alerte si un ticket n'a pas de réponse du staff en moins de X minutes, avec ping du rôle d'escalade.
+
+**Dashboard**
+16. **Recherche plein texte dans les transcriptions** (SQLite FTS5).
+17. **Graphiques** : tickets par jour, heures de pointe, temps de réponse par membre du staff.
+18. **Export CSV** des tickets et des sanctions.
+19. **Rôles d'accès au dashboard** plus fins (lecture seule, modérateur blacklist, etc.).
+20. **Répondre à un ticket depuis le web** (chat en direct via WebSocket).
+21. **Modèles de panels et de types** importables et exportables en JSON (sauvegarde ou copie vers un autre serveur).
+22. **Webhooks sortants** (Slack, Trello, Notion) à l'ouverture ou à la fermeture.
+
+**Technique**
+23. **PostgreSQL** et plusieurs shards pour les gros bots.
+24. **Sauvegarde automatique** de la base et des transcriptions (S3 ou R2).
+25. **Transcriptions liées par URL signée** au lieu du fichier joint en MP.
+26. **Commande `/ticket topic`** et **épinglage automatique** des messages importants.
+27. **Intégration de l'IA** : résumé automatique du ticket à la fermeture, suggestion du bon type ou de tags de réponse.

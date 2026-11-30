@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "_macros.html" import channel_select %}
+{% block title %}Panel{% endblock %}
+{% block crumbs %}{{ guild.name }} › <a href="/g/{{ guild.id }}/panels">Panels</a> › {{ p.title }}{% endblock %}
+{% block content %}
+<div class="grid editor">
+<form method="post" class="stack" id="pf">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="card">
+  <div class="field"><label>Salon</label>{{ channel_select("channel_id", text_channels, p.channel_id, "— Choisir —") }}</div>
+  <div class="field"><label>Titre</label><input name="title" maxlength="200" value="{{ p.title }}"></div>
+  <div class="field"><label>Description (markdown)</label><textarea name="description" rows="5">{{ p.description }}</textarea></div>
+  <div class="grid two">
+    <div class="field"><label>Image (URL)</label><input name="image_url" value="{{ p.image_url or '' }}" placeholder="https://…"></div>
+    <div class="field"><label>Miniature (URL)</label><input name="thumbnail_url" value="{{ p.thumbnail_url or '' }}" placeholder="https://…"></div>
+    <div class="field"><label>Couleur</label><input type="color" name="color" value="{{ p.color or settings.accent_color }}"></div>
+    <div class="field"><label>Affichage</label><select name="mode"><option value="buttons">Boutons</option><option value="select" {{ 'selected' if p.mode == 'select' }}>Menu déroulant</option></select></div>
+    <div class="field"><label>Placeholder du menu</label><input name="placeholder" value="{{ p.placeholder }}"></div>
+    <div class="field"><label>Pied de page</label><input name="footer" value="{{ p.footer or '' }}"></div>
+  </div>
+  <div class="field"><label>Types de tickets proposés</label>
+    <div class="picker-list">{% for t in types %}<label class="chip"><input type="checkbox" name="type_ids" value="{{ t.id }}" data-name="{{ t.name }}" data-emoji="{{ t.emoji or '' }}" data-style="{{ t.button_style }}" data-desc="{{ t.description or '' }}" {{ 'checked' if t.id in p.type_ids }}>{{ t.emoji if t.emoji and not t.emoji.startswith('<') else '' }} {{ t.name }}{% if not t.enabled %} (désactivé){% endif %}</label>
+    {% else %}<em class="muted">Crée d'abord un type de ticket.</em>{% endfor %}</div>
+  </div>
+</div>
+<div class="sticky-actions">
+  <button class="btn" name="action" value="save">💾 Enregistrer</button>
+  <button class="btn primary" name="action" value="publish">🚀 Enregistrer &amp; publier</button>
+  {% if pid != 'new' %}<button class="btn danger" name="action" value="delete" onclick="return confirm('Supprimer ce panel (et son message) ?')">Supprimer</button>{% endif %}
+</div>
+</form>
+<div><div class="preview-title">Aperçu</div>
+<div class="dc-msg"><img class="av" src="{{ bot_user.display_avatar.url if bot_user else '' }}"><div class="dc-body">
+  <div class="dc-name">{{ bot_user.name if bot_user else 'Bot' }} <span class="bot">APP</span></div>
+  <div class="dc-container" id="pv"></div>
+</div></div></div>
+</div>
+<script>
+const f=document.getElementById('pf'),pv=document.getElementById('pv');
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const md=s=>esc(s).replace(/^### (.*)$/gm,'<h4>$1</h4>').replace(/^## (.*)$/gm,'<h3>$1</h3>').replace(/^# (.*)$/gm,'<h2>$1</h2>')
+ .replace(/^-# (.*)$/gm,'<small>$1</small>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i>$1</i>').replace(/`(.+?)`/g,'<code>$1</code>').replace(/\n/g,'<br>');
+function render(){
+  const v=n=>f.elements[n].value;
+  pv.style.borderColor=v('color');
+  let h='<div class="dc-sec"><div>'+md('# '+v('title')+'\n'+v('description'))+'</div>'+(v('thumbnail_url')?'<img class="dc-thumb" src="'+esc(v('thumbnail_url'))+'">':'')+'</div>';
+  if(v('image_url'))h+='<img class="dc-img" src="'+esc(v('image_url'))+'">';
+  const types=[...f.querySelectorAll('input[name=type_ids]:checked')].map(i=>i.dataset);
+  if(types.length){h+='<hr>';
+    if(v('mode')==='select'){h+='<div class="dc-select">'+esc(v('placeholder'))+'<span>⌄</span></div>';}
+    else{const d=types.filter(t=>t.desc).map(t=>(t.emoji&&!t.emoji.startsWith('<')?t.emoji:'•')+' <b>'+esc(t.name)+'</b> — '+esc(t.desc)).join('<br>');if(d)h+='<div>'+d+'</div>';
+      h+='<div class="dc-row">'+types.map(t=>'<span class="dc-btn '+t.style+'">'+(t.emoji&&!t.emoji.startsWith('<')?t.emoji+' ':'')+esc(t.name)+'</span>').join('')+'</div>';}}
+  if(v('footer'))h+='<small>'+esc(v('footer'))+'</small>';
+  pv.innerHTML=h;
+}
+f.addEventListener('input',render);f.addEventListener('change',render);render();
+</script>
+{% endblock %}

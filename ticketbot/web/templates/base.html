@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Dashboard{% endblock %} · {{ bot_user.name if bot_user else "Ticket Bot" }}</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="layout{% if not guild %} no-side{% endif %}">
+  {% if guild %}
+  <aside class="sidebar">
+    <a class="brand" href="/guilds">
+      {% if guild.icon %}<img src="{{ guild.icon.url }}" alt="">{% else %}<span class="gicon">{{ guild.name[:1] }}</span>{% endif %}
+      <span>{{ guild.name }}</span>
+    </a>
+    <nav>
+      {% set g = "/g/" ~ guild.id %}
+      <a href="{{ g }}" class="{{ 'active' if path == g }}">📊 Vue d'ensemble</a>
+      <a href="{{ g }}/tickets" class="{{ 'active' if path.startswith(g ~ '/tickets') }}">🎫 Tickets</a>
+      <a href="{{ g }}/blacklist" class="{{ 'active' if path.startswith(g ~ '/blacklist') }}">⛔ Blacklist</a>
+      {% if level == 'admin' %}
+      <div class="nav-title">Configuration</div>
+      <a href="{{ g }}/settings" class="{{ 'active' if path.startswith(g ~ '/settings') }}">⚙️ Paramètres</a>
+      <a href="{{ g }}/types" class="{{ 'active' if path.startswith(g ~ '/types') }}">🗂️ Types de tickets</a>
+      <a href="{{ g }}/panels" class="{{ 'active' if path.startswith(g ~ '/panels') }}">🧩 Panels</a>
+      <a href="{{ g }}/messages" class="{{ 'active' if path.startswith(g ~ '/messages') }}">💬 Messages</a>
+      <a href="{{ g }}/tags" class="{{ 'active' if path.startswith(g ~ '/tags') }}">🏷️ Réponses (tags)</a>
+      <a href="{{ g }}/logs" class="{{ 'active' if path.startswith(g ~ '/logs') }}">📜 Journal</a>
+      {% endif %}
+    </nav>
+  </aside>
+  {% endif %}
+  <main>
+    <header class="topbar">
+      <div class="crumbs">{% block crumbs %}{% endblock %}</div>
+      {% if user %}
+      <div class="me">
+        <img src="{{ user.avatar }}" alt=""><span>{{ user.username }}</span>
+        <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn ghost sm">Déconnexion</button></form>
+      </div>
+      {% endif %}
+    </header>
+    {% if msg %}<div class="flash ok">{{ msg }}</div>{% endif %}
+    {% if error %}<div class="flash err">{{ error }}</div>{% endif %}
+    <section class="content">{% block content %}{% endblock %}</section>
+  </main>
+</div>
+</body>
+</html>

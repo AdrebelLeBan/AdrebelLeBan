@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Serveurs{% endblock %}
+{% block crumbs %}Mes serveurs{% endblock %}
+{% block content %}
+<div class="row-between"><h1>Choisis un serveur</h1><a class="btn primary" href="{{ invite }}" target="_blank" rel="noopener">➕ Ajouter le bot</a></div>
+<div class="grid cards">
+{% for g, lvl in guilds %}
+  <a class="card guild" href="/g/{{ g.id }}">
+    {% if g.icon %}<img src="{{ g.icon.url }}" alt="">{% else %}<span class="gicon big">{{ g.name[:1] }}</span>{% endif %}
+    <div><b>{{ g.name }}</b><small class="muted">{{ g.member_count }} membres · {{ 'Administrateur' if lvl == 'admin' else 'Staff' }}</small></div>
+  </a>
+{% else %}
+  <p class="muted">Aucun serveur accessible. Ajoute le bot sur un serveur où tu as la permission « Gérer le serveur ».</p>
+{% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import picker, channel_select, toggle %}
+{% block title %}Paramètres{% endblock %}
+{% block crumbs %}{{ guild.name }} › Paramètres{% endblock %}
+{% block content %}
+<form method="post" class="stack">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="card"><h3>👥 Rôles</h3>
+  <div class="field"><label>Rôles staff (globaux)</label><small>Voient et gèrent tous les types de tickets. Tu peux aussi définir un staff spécifique par type.</small>{{ picker("staff_role_ids", roles, s.staff_role_ids) }}</div>
+  <div class="field"><label>Rôles administrateurs</label><small>Seuls à voir les tickets archivés, à les réouvrir et à les supprimer (en plus de la permission Administrateur).</small>{{ picker("admin_role_ids", roles, s.admin_role_ids) }}</div>
+</div>
+<div class="card"><h3>📁 Salons</h3>
+  <div class="field"><label>Catégories d'archives</label><small>Les tickets fermés y sont déplacés, invisibles pour tous sauf les admins. Si une catégorie est pleine (50 salons), la suivante est utilisée — et une nouvelle est créée automatiquement si besoin.</small>{{ picker("archive_category_ids", categories, s.archive_category_ids, "category") }}</div>
+  <div class="grid two">
+    <div class="field"><label>Salon de logs</label>{{ channel_select("log_channel_id", text_channels, s.log_channel_id) }}</div>
+    <div class="field"><label>Salon des transcriptions</label>{{ channel_select("transcript_channel_id", text_channels, s.transcript_channel_id) }}</div>
+  </div>
+</div>
+<div class="card"><h3>🎫 Tickets</h3>
+  <div class="grid three">
+    <div class="field"><label>Tickets ouverts max / membre</label><input type="number" name="max_open_tickets" min="0" max="50" value="{{ s.max_open_tickets }}"><small>0 = illimité</small></div>
+    <div class="field"><label>Nom des salons</label><input name="channel_name_template" value="{{ s.channel_name_template }}"><small>{number} {type} {user} {priority}</small></div>
+    <div class="field"><label>Nom une fois archivé</label><input name="closed_name_template" value="{{ s.closed_name_template }}"></div>
+    <div class="field"><label>Couleur par défaut</label><input type="color" name="accent_color" value="{{ s.accent_color }}"></div>
+  </div>
+  <div class="toggles">
+    {{ toggle("ping_staff_on_open", s.ping_staff_on_open, "Mentionner les rôles « ping » à l'ouverture") }}
+    {{ toggle("claim_lock", s.claim_lock, "Verrouiller après claim", "Les autres membres du staff peuvent lire mais plus écrire.") }}
+    {{ toggle("allow_member_closerequest", s.allow_member_closerequest, "Autoriser /closerequest", "Les membres ne peuvent jamais fermer : ils demandent, le staff valide.") }}
+    {{ toggle("close_reason_required", s.close_reason_required, "Raison de fermeture obligatoire") }}
+    {{ toggle("dm_transcript", s.dm_transcript, "Envoyer la transcription en MP au membre") }}
+    {{ toggle("rating_enabled", s.rating_enabled, "Demander une note (1–5 ⭐) après fermeture") }}
+    {{ toggle("dm_on_blacklist", s.dm_on_blacklist, "Prévenir en MP lors d'une blacklist / levée") }}
+  </div>
+</div>
+<div class="card"><h3>⏱️ Automatisations</h3>
+  <div class="grid three">
+    <div class="field"><label>Inactivité avant avertissement (h)</label><input type="number" step="0.5" min="0" name="inactivity_hours" value="{{ s.inactivity_hours }}"><small>0 = désactivé</small></div>
+    <div class="field"><label>Délai avant fermeture auto (h)</label><input type="number" step="0.5" min="0" name="inactivity_grace_hours" value="{{ s.inactivity_grace_hours }}"><small>après l'avertissement</small></div>
+    <div class="field"><label>Supprimer les archives après (jours)</label><input type="number" step="1" min="0" name="delete_archived_after_days" value="{{ s.delete_archived_after_days }}"><small>0 = conserver indéfiniment (la transcription reste sur le dashboard)</small></div>
+  </div>
+</div>
+<div class="sticky-actions"><button class="btn primary">💾 Enregistrer</button></div>
+</form>
+{% endblock %}

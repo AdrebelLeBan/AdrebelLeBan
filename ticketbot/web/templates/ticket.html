@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
+{% block title %}Ticket #{{ '%04d'|format(t.number) }}{% endblock %}
+{% block crumbs %}{{ guild.name }} › <a href="/g/{{ guild.id }}/tickets">Tickets</a> › #{{ '%04d'|format(t.number) }}{% endblock %}
+{% block content %}
+<div class="grid two">
+<div class="card"><h3>Ticket #{{ '%04d'|format(t.number) }} {{ status_badge(t.status) }}</h3>
+<dl>
+  <dt>Type</dt><dd>{{ ttype.name if ttype else '—' }}</dd>
+  <dt>Membre</dt><dd><img class="av" src="{{ user_avatar(t.owner_id) }}"> {{ user_name(t.owner_id) }} <code>{{ t.owner_id }}</code></dd>
+  <dt>Claim</dt><dd>{{ user_name(t.claimed_by) }}</dd>
+  <dt>Priorité</dt><dd>{{ priorities[t.priority][0] }} {{ priorities[t.priority][1] }}</dd>
+  <dt>Salon</dt><dd>{{ channel_name(t.channel_id) }}</dd>
+  <dt>Ouvert le</dt><dd>{{ fmt_ts(t.created_at) }}</dd>
+  <dt>1re réponse</dt><dd>{{ human_duration(t.first_response_at - t.created_at) if t.first_response_at else '—' }}</dd>
+  {% if t.closed_at %}<dt>Fermé le</dt><dd>{{ fmt_ts(t.closed_at) }} par {{ user_name(t.closed_by) if t.closed_by else 'le système' }}</dd>
+  <dt>Raison</dt><dd>{{ t.close_reason or '—' }}</dd>{% endif %}
+  <dt>Note</dt><dd>{{ '⭐' * t.rating if t.rating else '—' }}</dd>
+  <dt>Réouvertures</dt><dd>{{ t.reopen_count }}</dd>
+</dl>
+{% if t.answers %}<h4>Réponses au formulaire</h4>{% for qa in t.answers %}<p><b>{{ qa.question }}</b><br><span class="pre">{{ qa.answer or '—' }}</span></p>{% endfor %}{% endif %}
+</div>
+<div class="card"><h3>Actions</h3>
+<form method="post" class="stack">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if t.status == 'open' %}
+    {% if not t.claimed_by %}<button class="btn" name="action" value="claim">🙋 Prendre en charge</button>{% endif %}
+    <input name="reason" placeholder="Raison de fermeture">
+    <button class="btn danger" name="action" value="close">🔒 Fermer &amp; archiver</button>
+  {% endif %}
+  {% if level == 'admin' %}
+    {% if t.status == 'closed' %}<button class="btn primary" name="action" value="reopen">🔓 Réouvrir</button>{% endif %}
+    {% if t.status != 'deleted' %}<button class="btn ghost" name="action" value="delete" onclick="return confirm('Supprimer définitivement le salon ?')">🗑️ Supprimer le salon</button>{% endif %}
+  {% endif %}
+</form>
+<h4>Historique</h4>
+<ul class="timeline">{% for e in events %}<li><b>{{ e.action }}</b> · {{ user_name(e.actor_id) if e.actor_id else 'système' }} · {{ fmt_ts(e.created_at) }}{% if e.details %}<br><small class="muted">{{ e.details }}</small>{% endif %}</li>{% endfor %}</ul>
+</div>
+</div>
+{% if has_transcript and level == 'admin' %}
+<div class="card"><div class="row-between"><h3>📄 Transcription</h3><a class="btn sm" href="/g/{{ guild.id }}/transcripts/{{ t.id }}?download=1">Télécharger</a></div>
+<iframe class="transcript" src="/g/{{ guild.id }}/transcripts/{{ t.id }}" sandbox></iframe></div>
+{% endif %}
+{% endblock %}

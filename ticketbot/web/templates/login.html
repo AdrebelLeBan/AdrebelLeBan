@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Connexion{% endblock %}
+{% block content %}
+<div class="hero">
+  {% if bot_user %}<img class="hero-avatar" src="{{ bot_user.display_avatar.url }}" alt="">{% endif %}
+  <h1>{{ bot_user.name if bot_user else "Ticket Bot" }}</h1>
+  <p class="muted">Configure entièrement ton système de tickets : types, catégories, panels Components V2, messages, blacklist, transcriptions…</p>
+  <a class="btn primary lg" href="/login">Se connecter avec Discord</a>
+</div>
+{% endblock %}

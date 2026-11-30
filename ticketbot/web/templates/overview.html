@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge %}
+{% block title %}Vue d'ensemble{% endblock %}
+{% block crumbs %}{{ guild.name }} › Vue d'ensemble{% endblock %}
+{% block content %}
+{% if setup_missing and level == 'admin' %}
+<div class="card warn"><h3>🚀 Pour finir la configuration</h3><ul>{% for t in setup_missing %}<li>{{ t }}</li>{% endfor %}</ul></div>
+{% endif %}
+<div class="grid stats">
+  <div class="stat"><span>Tickets ouverts</span><b>{{ stats.open or 0 }}</b></div>
+  <div class="stat"><span>Archivés</span><b>{{ stats.closed or 0 }}</b></div>
+  <div class="stat"><span>Total</span><b>{{ stats.total or 0 }}</b></div>
+  <div class="stat"><span>1re réponse moy.</span><b>{{ human_duration(stats.avg_first_response) }}</b></div>
+  <div class="stat"><span>Résolution moy.</span><b>{{ human_duration(stats.avg_resolution) }}</b></div>
+  <div class="stat"><span>Satisfaction</span><b>{{ '%.2f'|format(stats.avg_rating) ~ ' ⭐' if stats.avg_rating else '—' }}</b><small>{{ stats.ratings }} avis</small></div>
+  <div class="stat"><span>Blacklistés</span><b>{{ stats.blacklisted }}</b></div>
+</div>
+<div class="grid two">
+  <div class="card"><h3>🏆 Classement du staff</h3>
+    <table><tr><th>Staff</th><th>Tickets claim</th><th>Note</th></tr>
+    {% for r in stats.staff %}<tr><td><img class="av" src="{{ user_avatar(r.user_id) }}"> {{ user_name(r.user_id) }}</td><td>{{ r.handled }}</td><td>{{ '%.1f ⭐'|format(r.avg_rating) if r.avg_rating else '—' }}</td></tr>
+    {% else %}<tr><td colspan="3" class="muted">Pas encore de données.</td></tr>{% endfor %}</table>
+  </div>
+  <div class="card"><h3>🗂️ Par type</h3>
+    {% set maxc = (stats.per_type|map(attribute='count')|max) if stats.per_type else 1 %}
+    {% for r in stats.per_type %}<div class="bar"><span>{{ r.name or 'Type supprimé' }}</span><div><i style="width: {{ (r.count / maxc * 100)|round }}%"></i></div><b>{{ r.count }}</b></div>
+    {% else %}<p class="muted">Aucun ticket.</p>{% endfor %}
+  </div>
+</div>
+<div class="card"><h3>🕒 Derniers tickets</h3>
+<table><tr><th>#</th><th>Type</th><th>Membre</th><th>Claim</th><th>Statut</th><th>Ouvert</th></tr>
+{% for t in recent %}<tr class="link" onclick="location='/g/{{ guild.id }}/tickets/{{ t.id }}'"><td>{{ '%04d'|format(t.number) }}</td><td>{{ types[t.type_id].name if t.type_id in types else '—' }}</td><td>{{ user_name(t.owner_id) }}</td><td>{{ user_name(t.claimed_by) }}</td><td>{{ status_badge(t.status) }}</td><td>{{ fmt_ts(t.created_at) }}</td></tr>
+{% else %}<tr><td colspan="6" class="muted">Aucun ticket.</td></tr>{% endfor %}</table></div>
+{% endblock %}

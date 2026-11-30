@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Tags{% endblock %}
+{% block crumbs %}{{ guild.name }} › Réponses prédéfinies{% endblock %}
+{% block content %}
+<p class="muted">Réponses rapides utilisables par le staff avec <code>/tag nom</code>. Variables : <code>{user}</code> <code>{staff}</code> <code>{guild}</code>.</p>
+<div class="card"><form method="post" class="stack"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="field"><label>Nom</label><input name="name" required maxlength="50" placeholder="regles"></div>
+  <div class="field"><label>Contenu</label><textarea name="content" rows="4" required></textarea></div>
+  <div><button class="btn primary">Ajouter / mettre à jour</button></div></form></div>
+{% for t in tags %}
+<div class="card"><form method="post" class="stack"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="name" value="{{ t.name }}">
+  <label><code>/tag {{ t.name }}</code></label><textarea name="content" rows="3">{{ t.content }}</textarea>
+  <div><button class="btn sm">Enregistrer</button> <button class="btn sm danger" name="action" value="delete">Supprimer</button></div></form></div>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,34 @@
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+def _ids(value: str) -> set[int]:
+    return {int(v) for v in value.replace(" ", "").split(",") if v.isdigit()}
+
+
+class Config:
+    TOKEN = os.getenv("DISCORD_TOKEN", "")
+    CLIENT_ID = os.getenv("DISCORD_CLIENT_ID", "")
+    CLIENT_SECRET = os.getenv("DISCORD_CLIENT_SECRET", "")
+    REDIRECT_URI = os.getenv("OAUTH_REDIRECT_URI", "http://localhost:8080/callback")
+    WEB_HOST = os.getenv("WEB_HOST", "0.0.0.0")
+    WEB_PORT = int(os.getenv("WEB_PORT", "8080"))
+    PUBLIC_URL = os.getenv("PUBLIC_URL", "http://localhost:8080").rstrip("/")
+    COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() == "true"
+    DATABASE_PATH = os.getenv("DATABASE_PATH", "data/tickets.db")
+    TRANSCRIPTS_DIR = os.getenv("TRANSCRIPTS_DIR", "data/transcripts")
+    OWNER_IDS = _ids(os.getenv("OWNER_IDS", ""))
+    DEV_GUILD_ID = int(os.getenv("DEV_GUILD_ID") or 0) or None
+    LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
+
+    @classmethod
+    def validate(cls) -> None:
+        missing = [k for k in ("TOKEN", "CLIENT_ID", "CLIENT_SECRET") if not getattr(cls, k)]
+        if missing:
+            raise SystemExit(f"Variables d'environnement manquantes : {', '.join(missing)}")
+
+
+config = Config()

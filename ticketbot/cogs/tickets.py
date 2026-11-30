@@ -1,0 +1,210 @@
+from __future__ import annotations
+
+from typing import Optional
+
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+from core import layouts
+from core.bot import TicketBot
+from core.service import PO, BOT_PERMS, TicketError
+from core.utils import fmt, human_duration, is_any_staff, is_staff, ts
+
+PRIORITY_CHOICES = [app_commands.Choice(name=f"{e} {n}", value=k) for k, (e, n) in layouts.PRIORITIES.items()]
+
+
+class Tickets(commands.Cog):
+    def __init__(self, bot: TicketBot):
+        self.bot = bot
+        self.s = bot.tickets
+
+    # ------------------------------------------------------------ top level commands
+
+    @app_commands.command(name="claim", description="Prendre en charge ce ticket")
+    @app_commands.guild_only()
+    async def claim(self, interaction: discord.Interaction):
+        loaded = await self.s.load_by_channel(interaction, "staff")
+        if loaded:
+            await interaction.response.defer(ephemeral=True)
+            await self.s.claim(interaction.guild, loaded[0], interaction.user)
+            await self.s.reply(interaction, layouts.ok("Tu as pris en charge ce ticket."))
+
+    @app_commands.command(name="unclaim", description="Ne plus prendre en charge ce ticket")
+    @app_commands.guild_only()
+    async def unclaim(self, interaction: discord.Interaction):
+        loaded = await self.s.load_by_channel(interaction, "staff")
+        if loaded:
+            await interaction.response.defer(ephemeral=True)
+            await self.s.unclaim(interaction.guild, loaded[0], interaction.user)
+            await self.s.reply(interaction, layouts.ok("Ticket libéré."))
+
+    @app_commands.command(name="close", description="Fermer et archiver ce ticket (staff)")
+    @app_commands.describe(raison="Raison de la fermeture (envoyée au membre)")
+    @app_commands.guild_only()
+    async def close(self, interaction: discord.Interaction, raison: Optional[str] = None):
+        loaded = await self.s.load_by_channel(interaction, None)
+        if not loaded:
+            return
+        ticket, settings, ttype = loaded
+        if not is_staff(interaction.user, settings, ttype, self.s.owners()):
+            return await self.s.reply(interaction, layouts.error(
+                "Les membres ne peuvent pas fermer un ticket. Utilise `/closerequest` pour demander sa fermeture."))
+        if settings.get("close_reason_required") and not raison:
+            return await self.s.reply(interaction, layouts.error("Une raison est obligatoire pour fermer un ticket."))
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        await self.s.run_close(interaction, ticket, raison)
+
+    @app_commands.command(name="closerequest", description="Demander la fermeture de ce ticket au staff")
+    @app_commands.describe(raison="Pourquoi souhaites-tu fermer ce ticket ?")
+    @app_commands.guild_only()
+    async def closerequest(self, interaction: discord.Interaction, raison: Optional[str] = None):
+        loaded = await self.s.load_by_channel(interaction, "participant")
+        if loaded:
+            await self.s.ask_close_request(interaction, *loaded, reason=raison, skip_modal=True)
+
+    @app_commands.command(name="reopen", description="Réouvrir ce ticket archivé (admin)")
+    @app_commands.guild_only()
+    async def reopen(self, interaction: discord.Interaction):
+        loaded = await self.s.load_by_channel(interaction, "admin", status="closed")
+        if loaded:
+            await interaction.response.defer(ephemeral=True, thinking=True)
+            await self.s.reopen(interaction.guild, loaded[0], interaction.user)
+            await self.s.reply(interaction, layouts.ok("Ticket réouvert."))
+
+    # ------------------------------------------------------------ /ticket group
+
+    ticket = app_commands.Group(name="ticket", description="Gestion du ticket courant", guild_only=True)
+
+    @ticket.command(name="add", description="Ajouter un membre au ticket")
+    async def add(self, interaction: discord.Interaction, membre: discord.Member):
+        loaded = await self.s.load_by_channel(interaction, "staff")
+        if loaded:
+            await interaction.response.defer(ephemeral=True)
+            await self.s.set_participant(interaction.guild, loaded[0], membre, True, interaction.user)
+            await self.s.reply(interaction, layouts.ok(f"{membre.mention} ajouté."))
+
+    @ticket.command(name="remove", description="Retirer un membre du ticket")
+    async def remove(self, interaction: discord.Interaction, membre: discord.Member):
+        loaded = await self.s.load_by_channel(interaction, "staff")
+        if loaded:
+            await interaction.response.defer(ephemeral=True)
+            await self.s.set_participant(interaction.guild, loaded[0], membre, False, interaction.user)
+            await self.s.reply(interaction, layouts.ok(f"{membre.mention} retiré."))
+
+    @ticket.command(name="rename", description="Renommer le salon du ticket")
+    async def rename(self, interaction: discord.Interaction, nom: app_commands.Range[str, 1, 90]):
+        loaded = await self.s.load_by_channel(interaction, "staff")
+        if loaded:
+            # Discord limits renames to 2 per 10 min: defer so the interaction never expires while waiting
+            await interaction.response.defer(ephemeral=True)
+            await interaction.channel.edit(name=nom, reason=f"Renommé par {interaction.user}")
+            await self.s.reply(interaction, layouts.ok(f"Salon renommé en `{interaction.channel.name}`."))
+
+    @ticket.command(name="transfer", description="Transférer la prise en charge à un autre membre du staff")
+    async def transfer(self, interaction: discord.Interaction, staff: discord.Member):
+        loaded = await self.s.load_by_channel(interaction, "staff")
+        if loaded:
+            await interaction.response.defer(ephemeral=True)
+            await self.s.transfer(interaction.guild, loaded[0], interaction.user, staff)
+            await self.s.reply(interaction, layouts.ok(f"Ticket transféré à {staff.mention}."))
+
+    @ticket.command(name="priority", description="Changer la priorité du ticket")
+    @app_commands.choices(niveau=PRIORITY_CHOICES)
+    async def priority(self, interaction: discord.Interaction, niveau: app_commands.Choice[str]):
+        loaded = await self.s.load_by_channel(interaction, "staff")
+        if loaded:
+            ticket = {**loaded[0], "priority": niveau.value}
+            await self.bot.db.update_ticket(ticket["id"], priority=niveau.value)
+            await self.s.refresh_control(interaction.guild, ticket)
+            await self.s.reply(interaction, layouts.ok(f"Priorité définie sur **{niveau.name}**."), ephemeral=False)
+
+    @ticket.command(name="move", description="Déplacer le ticket vers un autre type/catégorie")
+    @app_commands.describe(type="Nouveau type de ticket")
+    async def move(self, interaction: discord.Interaction, type: int):
+        loaded = await self.s.load_by_channel(interaction, "staff")
+        if not loaded:
+            return
+        ticket, settings, _ = loaded
+        new_type = await self.bot.db.get_type(type)
+        if not new_type or new_type["guild_id"] != interaction.guild_id:
+            raise TicketError("Type introuvable.")
+        await interaction.response.defer(ephemeral=True)
+        guild = interaction.guild
+        base = {guild.default_role: PO(view_channel=False), guild.me: PO(**BOT_PERMS)}
+        category, new_ids = await self.s._pick_category(guild, new_type["discord_category_ids"],
+                                                         f"🎫 {new_type['name']}", base)
+        if new_ids is not None:
+            await self.bot.db.update_type(new_type["id"], discord_category_ids=new_ids)
+        ticket = {**ticket, "type_id": new_type["id"]}
+        await self.bot.db.update_ticket(ticket["id"], type_id=new_type["id"])
+        await interaction.channel.edit(category=category,
+                                       overwrites=self.s.build_overwrites(guild, ticket, new_type, settings))
+        await self.s.refresh_control(guild, ticket)
+        await interaction.channel.send(view=layouts.notice(
+            f"📦 Ticket déplacé vers **{new_type['name']}** par {interaction.user.mention}."))
+        await self.bot.db.log(guild.id, "move", interaction.user.id, ticket["id"], new_type["name"])
+        await self.s.reply(interaction, layouts.ok("Ticket déplacé."))
+
+    @move.autocomplete("type")
+    async def move_autocomplete(self, interaction: discord.Interaction, current: str):
+        types = await self.bot.db.get_types(interaction.guild_id, enabled_only=True)
+        return [app_commands.Choice(name=t["name"][:100], value=t["id"])
+                for t in types if current.lower() in t["name"].lower()][:25]
+
+    @ticket.command(name="info", description="Informations sur ce ticket")
+    async def info(self, interaction: discord.Interaction):
+        loaded = await self.s.load_by_channel(interaction, "staff", status=None)
+        if not loaded:
+            return
+        t, _, ttype = loaded
+        first = human_duration(t["first_response_at"] - t["created_at"]) if t["first_response_at"] else "—"
+        await self.s.reply(interaction, layouts.card(f"🎫 Ticket #{t['number']:04d}", [
+            f"**Type** {(ttype or {}).get('name', '—')}", f"**Statut** {t['status']}",
+            f"**Propriétaire** <@{t['owner_id']}>",
+            "**Claim** " + (f"<@{t['claimed_by']}>" if t["claimed_by"] else "—"),
+            "**Participants** " + (", ".join(f"<@{u}>" for u in t["participants"]) or "—"),
+            f"**Ouvert** {ts(t['created_at'], 'F')}", f"**Première réponse staff** {first}",
+            f"**Dernière activité** {ts(t['last_activity'], 'R')}", f"**Réouvertures** {t['reopen_count']}",
+        ]))
+
+    @ticket.command(name="delete", description="Supprimer définitivement ce ticket (admin)")
+    async def delete(self, interaction: discord.Interaction):
+        loaded = await self.s.load_by_channel(interaction, "admin", status=None)
+        if loaded:
+            await interaction.response.send_message(view=layouts.delete_confirm_view(loaded[0]), ephemeral=True)
+
+    @ticket.command(name="transcript", description="Recevoir la transcription de ce ticket (admin)")
+    async def transcript(self, interaction: discord.Interaction):
+        ticket = await self.bot.db.get_ticket_by_channel(interaction.channel_id)
+        if ticket:
+            await self.s.button_transcript(interaction, ticket["id"])
+        else:
+            await self.s.reply(interaction, layouts.error("Ce salon n'est pas un ticket."))
+
+    # ------------------------------------------------------------ tags (réponses prédéfinies)
+
+    @app_commands.command(name="tag", description="Envoyer une réponse prédéfinie")
+    @app_commands.guild_only()
+    async def tag(self, interaction: discord.Interaction, nom: str):
+        settings = await self.bot.db.get_settings(interaction.guild_id)
+        types = await self.bot.db.get_types(interaction.guild_id)
+        if not is_any_staff(interaction.user, settings, types, self.s.owners()):
+            raise TicketError("Réservé au staff.")
+        tag = await self.bot.db.get_tag(interaction.guild_id, nom)
+        if not tag:
+            raise TicketError("Tag introuvable.")
+        ticket = await self.bot.db.get_ticket_by_channel(interaction.channel_id)
+        content = fmt(tag["content"], user=f"<@{ticket['owner_id']}>" if ticket else "",
+                      staff=interaction.user.mention, guild=interaction.guild.name)
+        await interaction.response.send_message(view=layouts.notice(content))
+
+    @tag.autocomplete("nom")
+    async def tag_autocomplete(self, interaction: discord.Interaction, current: str):
+        tags = await self.bot.db.get_tags(interaction.guild_id)
+        return [app_commands.Choice(name=t["name"], value=t["name"])
+                for t in tags if current.lower() in t["name"].lower()][:25]
+
+
+async def setup(bot: TicketBot):
+    await bot.add_cog(Tickets(bot))

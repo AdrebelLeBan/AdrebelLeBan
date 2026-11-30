@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Panels{% endblock %}
+{% block crumbs %}{{ guild.name }} › Panels{% endblock %}
+{% block content %}
+<div class="row-between"><p class="muted">Un panel est le message (Components V2) avec les boutons ou le menu permettant d'ouvrir un ticket.</p>
+<a class="btn primary" href="/g/{{ guild.id }}/panels/new">➕ Nouveau panel</a></div>
+<table class="card"><tr><th>#</th><th>Titre</th><th>Salon</th><th>Types</th><th>Mode</th><th>Statut</th></tr>
+{% for p in panels %}
+<tr class="link" onclick="location='/g/{{ guild.id }}/panels/{{ p.id }}'"><td>{{ p.id }}</td><td>{{ p.title }}</td><td>{{ channel_name(p.channel_id) }}</td>
+<td>{% for i in p.type_ids %}{% if i in types %}<span class="badge">{{ types[i].name }}</span> {% endif %}{% endfor %}</td>
+<td>{{ 'Menu déroulant' if p.mode == 'select' else 'Boutons' }}</td><td>{{ '✅ Publié' if p.message_id else '📝 Brouillon' }}</td></tr>
+{% else %}<tr><td colspan="6" class="muted">Aucun panel.</td></tr>{% endfor %}</table>
+{% endblock %}

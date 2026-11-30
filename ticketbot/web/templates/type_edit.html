@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "_macros.html" import picker, toggle %}
+{% block title %}{{ t.name or 'Nouveau type' }}{% endblock %}
+{% block crumbs %}{{ guild.name }} › <a href="/g/{{ guild.id }}/types">Types</a> › {{ t.name or 'Nouveau' }}{% endblock %}
+{% block content %}
+<form method="post" class="stack">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="card"><h3>Général</h3>
+  <div class="grid three">
+    <div class="field"><label>Nom *</label><input name="name" required maxlength="80" value="{{ t.name }}"></div>
+    <div class="field"><label>Emoji</label><input name="emoji" maxlength="64" value="{{ t.emoji or '' }}" placeholder="🛠️ ou <:nom:id>"></div>
+    <div class="field"><label>Style du bouton</label><select name="button_style">
+      {% for k, n in [('primary','Bleu'),('secondary','Gris'),('success','Vert'),('danger','Rouge')] %}<option value="{{ k }}" {{ 'selected' if t.button_style == k }}>{{ n }}</option>{% endfor %}
+    </select></div>
+    <div class="field"><label>Description</label><input name="description" maxlength="100" value="{{ t.description or '' }}"><small>Affichée dans le panel</small></div>
+    <div class="field"><label>Couleur</label><input type="color" name="color" value="{{ t.color or '#5865f2' }}"></div>
+    <div class="field"><label>Position</label><input type="number" name="position" min="0" value="{{ t.position }}"></div>
+    <div class="field"><label>Nom des salons (optionnel)</label><input name="channel_name_template" value="{{ t.channel_name_template or '' }}" placeholder="hérite du réglage global"></div>
+  </div>
+  {{ toggle("enabled", t.enabled, "Type activé") }}
+</div>
+<div class="card"><h3>📁 Catégories Discord</h3>
+  <small class="muted">Les tickets de ce type y sont créés. Plusieurs catégories = répartition automatique quand l'une est pleine (50 salons). Si aucune n'est choisie, une catégorie est créée automatiquement.</small>
+  {{ picker("discord_category_ids", categories, t.discord_category_ids, "category") }}
+</div>
+<div class="card"><h3>👥 Rôles</h3>
+  <div class="grid three">
+    <div class="field"><label>Staff de ce type</label><small>En plus du staff global</small>{{ picker("staff_role_ids", roles, t.staff_role_ids) }}</div>
+    <div class="field"><label>Rôles mentionnés à l'ouverture</label>{{ picker("ping_role_ids", roles, t.ping_role_ids) }}</div>
+    <div class="field"><label>Rôles requis pour ouvrir</label><small>Vide = tout le monde</small>{{ picker("required_role_ids", roles, t.required_role_ids) }}</div>
+  </div>
+</div>
+<div class="card"><h3>💬 Message d'accueil</h3>
+  <textarea name="welcome_message" rows="4" placeholder="Vide = message global. Variables : {user} {type} {number} {guild}">{{ t.welcome_message or '' }}</textarea>
+</div>
+<div class="card"><h3>❓ Questions (formulaire avant ouverture, 5 max)</h3>
+  <small class="muted">Les réponses s'affichent dans le message d'accueil du ticket. Laisse le libellé vide pour ignorer une ligne.</small>
+  <table class="q"><tr><th>Question</th><th>Placeholder</th><th>Type</th><th>Max</th><th>Requis</th></tr>
+  {% for q in questions %}{% set i = loop.index0 %}
+  <tr><td><input name="q{{ i }}_label" maxlength="45" value="{{ q.label or '' }}"></td>
+      <td><input name="q{{ i }}_placeholder" maxlength="100" value="{{ q.placeholder or '' }}"></td>
+      <td><select name="q{{ i }}_style"><option value="short">Court</option><option value="paragraph" {{ 'selected' if q.style == 'paragraph' }}>Paragraphe</option></select></td>
+      <td><input type="number" name="q{{ i }}_max" min="1" max="4000" value="{{ q.max_length or 1000 }}"></td>
+      <td><input type="checkbox" name="q{{ i }}_required" {{ 'checked' if q.required is not defined or q.required }}></td></tr>
+  {% endfor %}</table>
+</div>
+<div class="sticky-actions">
+  <button class="btn primary" name="action" value="save">💾 Enregistrer</button>
+  {% if tid != 'new' %}<button class="btn danger" name="action" value="delete" formnovalidate onclick="return confirm('Supprimer ce type ? Les tickets existants sont conservés.')">Supprimer</button>{% endif %}
+</div>
+</form>
+{% endblock %}

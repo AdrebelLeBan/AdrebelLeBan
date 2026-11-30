@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Journal{% endblock %}
+{% block crumbs %}{{ guild.name }} › Journal d'activité{% endblock %}
+{% block content %}
+<table class="card"><tr><th>Date</th><th>Action</th><th>Par</th><th>Ticket</th><th>Détails</th></tr>
+{% for e in logs %}<tr><td>{{ fmt_ts(e.created_at) }}</td><td><span class="badge">{{ e.action }}</span></td><td>{{ user_name(e.actor_id) if e.actor_id else 'système' }}</td>
+<td>{% if e.ticket_id %}<a href="/g/{{ guild.id }}/tickets/{{ e.ticket_id }}">#{{ e.ticket_id }}</a>{% else %}—{% endif %}</td><td>{{ e.details or '' }}</td></tr>
+{% else %}<tr><td colspan="5" class="muted">Rien pour le moment.</td></tr>{% endfor %}</table>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Blacklist{% endblock %}
+{% block crumbs %}{{ guild.name }} › Blacklist{% endblock %}
+{% block content %}
+<div class="card"><h3>⛔ Blacklister un membre</h3>
+<p class="muted">La sanction est stockée en base de données (aucun rôle) : le membre ne pourra plus ouvrir de ticket jusqu'à expiration. La raison est obligatoire.</p>
+<form method="post" class="grid four">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="field"><label>ID du membre *</label><input name="user_id" required pattern="\d{15,22}" placeholder="123456789012345678"></div>
+  <div class="field"><label>Durée *</label><input name="duration" list="durations" required value="7j"><datalist id="durations"><option value="1h"><option value="12h"><option value="1j"><option value="3j"><option value="7j"><option value="2w"><option value="1mo"><option value="perm"></datalist><small>30m, 12h, 7j, 2w, 1mo ou <b>perm</b></small></div>
+  <div class="field span2"><label>Raison *</label><input name="reason" required minlength="3" maxlength="500" placeholder="Ex : Spam de tickets inutiles"></div>
+  <div><button class="btn danger">Blacklister</button></div>
+</form></div>
+
+<div class="card"><h3>Sanctions actives ({{ active|length }})</h3>
+<table><tr><th>Membre</th><th>Raison</th><th>Par</th><th>Le</th><th>Expire</th><th>Lever</th></tr>
+{% for e in active %}<tr><td><img class="av" src="{{ user_avatar(e.user_id) }}"> {{ user_name(e.user_id) }} <code>{{ e.user_id }}</code></td><td>{{ e.reason }}</td><td>{{ user_name(e.moderator_id) }}</td><td>{{ fmt_ts(e.created_at) }}</td><td>{{ expires_text(e.expires_at) }}</td>
+<td><form method="post" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="revoke"><input type="hidden" name="user_id" value="{{ e.user_id }}"><input name="reason" required minlength="3" placeholder="Raison *"><button class="btn sm">Lever</button></form></td></tr>
+{% else %}<tr><td colspan="6" class="muted">Aucune sanction active 🎉</td></tr>{% endfor %}</table></div>
+
+<div class="card"><h3>Historique</h3>
+<table><tr><th>Membre</th><th>Raison</th><th>Par</th><th>Le</th><th>Expiration</th><th>Fin</th></tr>
+{% for e in history %}<tr class="{{ '' if e.active else 'muted' }}"><td>{{ user_name(e.user_id) }}</td><td>{{ e.reason }}</td><td>{{ user_name(e.moderator_id) }}</td><td>{{ fmt_ts(e.created_at) }}</td><td>{{ expires_text(e.expires_at) }}</td>
+<td>{% if e.revoked_at %}{{ fmt_ts(e.revoked_at) }} — {{ e.revoke_reason }}{% if e.revoked_by %} ({{ user_name(e.revoked_by) }}){% endif %}{% elif e.active %}En cours{% else %}Expirée{% endif %}</td></tr>
+{% endfor %}</table></div>
+{% endblock %}
