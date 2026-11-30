@@ -50,6 +50,20 @@ python run.py
 
 > ⚠️ Le rôle du bot doit être placé **au-dessus** des rôles staff dans la hiérarchie. En production, sers le dashboard en HTTPS derrière un reverse proxy (nginx ou Caddy) et mets `COOKIE_SECURE=true`.
 
+## 🖥️ Héberger sur un panel (Calagopus / Pterodactyl / Pelican)
+
+1. **Créer le serveur** avec un egg **Python** (« Python Generic » ou équivalent), image **Python 3.11 ou plus**, 512 Mo de RAM suffisent. L'**allocation (port)** du serveur sert au dashboard web.
+2. **Envoyer les fichiers** : dans *Fichiers*, téléverse `ticketbot.zip`, fais clic droit puis **Décompresser**, et vérifie que `run.py` est bien à la racine (`/home/container/run.py`, pas dans un sous-dossier). Tu peux ensuite supprimer le zip.
+3. **Démarrage** (onglet *Startup*) : fichier Python `run.py`, fichier de dépendances `requirements.txt`. L'egg installe les dépendances à chaque démarrage.
+4. **Configurer** : copie `.env.example` en `.env` dans le gestionnaire de fichiers, puis remplis :
+   - `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` ;
+   - `PUBLIC_URL=http://<IP-du-node>:<port>` (l'adresse affichée dans l'onglet *Réseau*), ou ton domaine si tu as un reverse proxy ;
+   - `OAUTH_REDIRECT_URI=<PUBLIC_URL>/callback`, à ajouter **à l'identique** dans le Developer Portal Discord › OAuth2 › Redirects ;
+   - inutile de toucher à `WEB_PORT` : le bot utilise automatiquement le port du serveur (`SERVER_PORT`).
+5. **Démarrer**. La console doit afficher `Dashboard disponible sur …` puis `Connecté en tant que …`.
+
+> Ne mets jamais le token dans un fichier versionné : `.env` est ignoré par git, et l'archive fournie ne le contient pas. Les sauvegardes du panel conservent `data/` (base SQLite et transcriptions).
+
 ## 🌐 Tickets multilingues
 
 Pour l'activer : **Dashboard › Paramètres › Langues**. Coche les langues proposées et choisis la langue par défaut.

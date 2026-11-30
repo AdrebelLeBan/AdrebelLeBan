@@ -15,7 +15,8 @@ class Config:
     CLIENT_SECRET = os.getenv("DISCORD_CLIENT_SECRET", "")
     REDIRECT_URI = os.getenv("OAUTH_REDIRECT_URI", "http://localhost:8080/callback")
     WEB_HOST = os.getenv("WEB_HOST", "0.0.0.0")
-    WEB_PORT = int(os.getenv("WEB_PORT", "8080"))
+    # On Pterodactyl / Calagopus / Pelican panels, the allocated port is given in SERVER_PORT
+    WEB_PORT = int(os.getenv("WEB_PORT") or os.getenv("SERVER_PORT") or "8080")
     PUBLIC_URL = os.getenv("PUBLIC_URL", "http://localhost:8080").rstrip("/")
     COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() == "true"
     DATABASE_PATH = os.getenv("DATABASE_PATH", "data/tickets.db")
