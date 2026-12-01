@@ -27,6 +27,7 @@
       <a href="{{ g }}/messages" class="{{ 'active' if path.startswith(g ~ '/messages') }}">💬 Messages</a>
       <a href="{{ g }}/tags" class="{{ 'active' if path.startswith(g ~ '/tags') }}">🏷️ Réponses (tags)</a>
       <a href="{{ g }}/logs" class="{{ 'active' if path.startswith(g ~ '/logs') }}">📜 Journal</a>
+      {% if is_owner %}<a href="/bot">🤖 Statut du bot</a>{% endif %}
       {% endif %}
     </nav>
   </aside>

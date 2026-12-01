@@ -2,7 +2,7 @@
 {% block title %}Serveurs{% endblock %}
 {% block crumbs %}Mes serveurs{% endblock %}
 {% block content %}
-<div class="row-between"><h1>Choisis un serveur</h1><a class="btn primary" href="{{ invite }}" target="_blank" rel="noopener">➕ Ajouter le bot</a></div>
+<div class="row-between"><h1>Choisis un serveur</h1><span style="display:flex;gap:8px;flex-wrap:wrap">{% if is_owner %}<a class="btn" href="/bot">🤖 Statut du bot</a>{% endif %}<a class="btn primary" href="{{ invite }}" target="_blank" rel="noopener">➕ Ajouter le bot</a></span></div>
 <div class="grid cards">
 {% for g, lvl in guilds %}
   <a class="card guild" href="/g/{{ g.id }}">

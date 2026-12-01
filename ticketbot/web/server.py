@@ -24,7 +24,7 @@ from core import layouts
 from core.config import config
 from core.layouts import PRIORITIES
 from core.service import TicketError
-from core import i18n
+from core import i18n, presence as presence_mod
 from core.i18n import LANGUAGES, MESSAGE_KEYS, MESSAGE_LABELS, UI_KEYS
 from core.settings import DEFAULT_SETTINGS
 from core.utils import human_duration, is_admin, is_any_staff
@@ -202,6 +202,7 @@ async def context_processor(request: web.Request) -> dict:
         "human_duration": human_duration, "expires_text": lambda e: "Définitive" if e is None else
         dt.datetime.fromtimestamp(int(e)).strftime("%d/%m/%Y %H:%M"), "priorities": PRIORITIES,
         "path": request.path, "languages": LANGUAGES, "lang_label": i18n.label,
+        "is_owner": bool(request.get("user")) and request["user"]["user_id"] in config.OWNER_IDS,
     }
 
 
@@ -701,6 +702,40 @@ async def blacklist_action(request, guild):
     except TicketError as exc:
         raise redirect(url, str(exc), error=True)
     raise redirect(url, "Membre blacklisté ✔")
+
+
+# =================================================================== bot status (global, bot owners only)
+
+def owner_page(handler):
+    @functools.wraps(handler)
+    @login_required
+    async def wrapper(request: web.Request):
+        if request["user"]["user_id"] not in config.OWNER_IDS:
+            return await render("error.html", request, {
+                "code": 403, "message": "Réservé aux propriétaires du bot (variable OWNER_IDS du .env)."}, status=403)
+        return await handler(request)
+    return wrapper
+
+
+@routes.get("/bot")
+@owner_page
+async def bot_status_page(request):
+    current = presence_mod.sanitize(await bot_of(request).db.get_bot_config("presence"))
+    return await render("bot_status.html", request, {
+        "p": current, "activity_types": {k: v[0] for k, v in presence_mod.ACTIVITY_TYPES.items()},
+        "statuses": {k: v[0] for k, v in presence_mod.STATUSES.items()}, "max_text": presence_mod.MAX_TEXT})
+
+
+@routes.post("/bot")
+@owner_page
+async def bot_status_save(request):
+    bot = bot_of(request)
+    data = await request.post()
+    values = presence_mod.sanitize({"status": data.get("status"), "type": data.get("type"),
+                                    "text": form_str(data, "text", presence_mod.MAX_TEXT)})
+    await bot.db.set_bot_config("presence", values)
+    await bot.apply_presence()
+    raise redirect("/bot", "Statut du bot mis à jour ✔")
 
 
 # =================================================================== tags & logs

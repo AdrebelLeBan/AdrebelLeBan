@@ -6,7 +6,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from . import layouts
+from . import layouts, presence
 from .config import config
 from .database import Database
 from .interactions import PanelSelect, TicketButton
@@ -74,7 +74,12 @@ class TicketBot(commands.Bot):
 
     async def on_ready(self) -> None:
         log.info("Connecté en tant que %s (%s) sur %d serveur(s)", self.user, self.user.id, len(self.guilds))
-        await self.change_presence(activity=discord.Activity(type=discord.ActivityType.watching, name="les tickets 🎫"))
+        await self.apply_presence()
+
+    async def apply_presence(self) -> None:
+        """Set the bot's status / activity from the dashboard settings (« Statut du bot »)."""
+        activity, status = presence.build(await self.db.get_bot_config("presence"))
+        await self.change_presence(activity=activity, status=status)
 
     async def close(self) -> None:
         if self.web_runner:

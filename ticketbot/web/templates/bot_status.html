@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Statut du bot{% endblock %}
+{% block crumbs %}<a href="/guilds">Serveurs</a> › Statut du bot{% endblock %}
+{% block content %}
+<p class="muted">Ce que les membres voient sous le nom du bot. Ce réglage est <b>commun à tous les serveurs</b> et s'applique tout de suite, sans redémarrage.</p>
+<form method="post" class="stack" id="pf">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="card">
+    <div class="grid two">
+      <div class="field"><label>Type d'activité</label><select name="type">
+        {% for k, label in activity_types.items() %}<option value="{{ k }}" {{ 'selected' if k == p.type }}>{{ label }}</option>{% endfor %}
+      </select></div>
+      <div class="field"><label>Pastille de statut</label><select name="status">
+        {% for k, label in statuses.items() %}<option value="{{ k }}" {{ 'selected' if k == p.status }}>{{ label }}</option>{% endfor %}
+      </select></div>
+    </div>
+    <div class="field"><label>Texte</label><input name="text" maxlength="{{ max_text }}" value="{{ p.text }}" placeholder="les tickets 🎫">
+      <small>Laisse vide pour n'afficher aucune activité. {{ max_text }} caractères maximum, emojis acceptés.</small></div>
+  </div>
+  <div class="card"><div class="preview-title">Aperçu</div>
+    <div class="dc-msg" style="position:static"><img class="av" src="{{ bot_user.display_avatar.url if bot_user else '' }}" alt="">
+      <div class="dc-body"><div class="dc-name">{{ bot_user.name if bot_user else 'Bot' }} <span class="bot">APP</span></div>
+      <div id="pv" style="color:#dbdee1"></div></div></div></div>
+  <div class="sticky-actions"><button class="btn primary">💾 Enregistrer</button></div>
+</form>
+<script>
+const f=document.getElementById('pf'),pv=document.getElementById('pv');
+const L={{ activity_types|tojson }};
+function render(){const t=f.elements.text.value.trim();pv.textContent=t?(L[f.elements.type.value]+' '+t):'(aucune activité)';}
+f.addEventListener('input',render);render();
+</script>
+{% endblock %}

@@ -126,6 +126,11 @@ CREATE TABLE IF NOT EXISTS web_sessions (
     csrf        TEXT NOT NULL,
     expires_at  INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS bot_config (
+    key    TEXT PRIMARY KEY,
+    value  TEXT NOT NULL
+);
 """
 
 JSON_COLUMNS = {
@@ -426,6 +431,22 @@ class Database:
             "AND (expires_at IS NULL OR expires_at > ?)", guild_id, now(),
         )
         return {**(row or {}), "staff": staff, "per_type": per_type, "per_language": per_language, "blacklisted": blacklisted["n"]}
+
+    # ---------- global bot configuration (not tied to a guild) ----------
+    async def get_bot_config(self, key: str) -> dict:
+        row = await self.fetchone("SELECT value FROM bot_config WHERE key = ?", key)
+        try:
+            value = json.loads(row["value"]) if row else {}
+        except (TypeError, json.JSONDecodeError):
+            value = {}
+        return value if isinstance(value, dict) else {}
+
+    async def set_bot_config(self, key: str, value: dict) -> None:
+        await self.execute(
+            "INSERT INTO bot_config (key, value) VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            key, json.dumps(value),
+        )
 
     # ---------- web sessions ----------
     async def create_session(self, token: str, user_id: int, username: str, avatar: str | None,
