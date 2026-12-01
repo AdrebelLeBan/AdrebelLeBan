@@ -36,6 +36,7 @@ async def describe(bot: "TicketBot", guild: discord.Guild) -> list[str]:
     db = bot.db
     settings = await db.get_settings(guild.id)
     lines = [f"Serveur : {guild.name} — langues {', '.join(settings['languages'])} (défaut {settings['default_language']})"]
+    lines.append(f"Nom des salons (global) : {settings['channel_name_template']} · fermés : {settings['closed_name_template']}")
     for t in await db.get_types(guild.id):
         flags = [] if t["enabled"] else ["DÉSACTIVÉ"]
         lines.append(f"Type #{t['id']} « {t['name']} » {t.get('emoji') or '(sans emoji)'} {' '.join(flags)}".rstrip())
