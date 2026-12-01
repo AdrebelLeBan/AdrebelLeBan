@@ -84,9 +84,10 @@ class TicketBot(commands.Bot):
             self._preset_checked = True
             await presets.apply_pending(self)
             await diagnostics.run_pending(self)
-            task = asyncio.create_task(notices.run_pending(self))   # long (one message per second): in the background
-            self._background.add(task)
-            task.add_done_callback(self._background.discard)
+            for job in (notices.run_pending, notices.run_pending_dm):   # slow (one message per second or less): in the background
+                task = asyncio.create_task(job(self))
+                self._background.add(task)
+                task.add_done_callback(self._background.discard)
 
     async def apply_presence(self) -> None:
         """Set the bot's status / activity from the dashboard settings (« Statut du bot »)."""

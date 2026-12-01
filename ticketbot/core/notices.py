@@ -188,3 +188,144 @@ async def run_pending(bot: "TicketBot") -> None:
             log.info("[notice] %s", line)
     except Exception as exc:  # noqa: BLE001 - never block the bot start
         log.error("Notice impossible : %s", exc)
+
+
+# ====================================================================== private message to the members of a role
+
+DM_KIND = "bosseur_dm"
+DM_DELAY = 3.0            # seconds between two private messages: opening many DMs quickly is limited by Discord
+TOO_FAST = 40003          # Discord error « You are opening direct messages too fast »
+CLOSED_DMS = 50007        # Discord error « Cannot send messages to this user »
+
+
+@dataclass
+class DmPlan:
+    roles: list[str] = field(default_factory=list)
+    type_name: str = ""
+    targets: list[discord.Member] = field(default_factory=list)
+    skipped: dict[str, int] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
+
+    def skip(self, reason: str) -> None:
+        self.skipped[reason] = self.skipped.get(reason, 0) + 1
+
+
+def dm_view(texts: dict, member: discord.Member, panel_channel_id: Optional[int], type_name: str) -> ui.LayoutView:
+    panel_fr = f"<#{panel_channel_id}>" if panel_channel_id else "le salon des tickets"
+    panel_en = f"<#{panel_channel_id}>" if panel_channel_id else "the tickets channel"
+
+    def fill(text: str, panel: str) -> str:
+        return text.replace("{panel}", panel).replace("{type}", type_name).replace("{user}", member.mention)
+    return ui.LayoutView(timeout=None).add_item(ui.Container(
+        ui.TextDisplay(fill(texts["fr"], panel_fr)), ui.Separator(spacing=discord.SeparatorSpacing.large),
+        ui.TextDisplay(fill(texts["en"], panel_en)), accent_colour=0xF59E0B))
+
+
+async def resolve_roles(bot: "TicketBot", guild: discord.Guild, type_name: str | None,
+                        role_ref: str | None) -> tuple[list[discord.Role], str, list[str]]:
+    """The role(s) to message: the ones that give access to a ticket type (type="Support Bosseur"), or one role by
+    id / name (role=...)."""
+    warnings: list[str] = []
+    if role_ref:
+        by_id = guild.get_role(int(role_ref)) if role_ref.isdigit() else None
+        found = [by_id] if by_id else [r for r in guild.roles if r.name.casefold() == role_ref.casefold()]
+        return [r for r in found if r], type_name or "", warnings
+    wanted = (type_name or "").casefold()
+    ttype = next((t for t in await bot.db.get_types(guild.id) if t["name"].casefold() == wanted), None)
+    if ttype is None:
+        return [], type_name or "", [f"type « {type_name} » introuvable"]
+    roles = [r for r in (guild.get_role(int(i)) for i in ttype["required_role_ids"]) if r]
+    if not roles:
+        warnings.append(f"le type « {ttype['name']} » n'est réservé à aucun rôle : indique role=<nom ou ID>")
+    if not any(ttype["id"] in p["type_ids"] for p in await bot.db.get_panels(guild.id)):
+        warnings.append(f"⚠️ « {ttype['name']} » n'est dans AUCUN panel : les membres ne pourraient pas ouvrir ce ticket "
+                        f"(dashboard › Panels › coche-le) — ne pas envoyer avant")
+    return roles, ttype["name"], warnings
+
+
+async def build_dm_plan(bot: "TicketBot", guild: discord.Guild, roles: list[discord.Role], user_id: int | None = None) -> DmPlan:
+    plan = DmPlan(roles=[r.name for r in roles])
+    seen: set[int] = set()
+    for role in roles:
+        for member in role.members:
+            if member.id in seen:
+                continue
+            seen.add(member.id)
+            if member.bot:
+                plan.skip("bot")
+            elif await bot.db.notice_sent(member.id, DM_KIND):   # the subject id of a private message is the member's
+                plan.skip("déjà prévenu")
+            elif user_id and member.id != user_id:
+                continue
+            else:
+                plan.targets.append(member)
+    return plan
+
+
+async def run_dm(bot: "TicketBot", guild: discord.Guild, texts: dict, roles: list[discord.Role], type_name: str,
+                 send: bool, limit: int | None = None, user_id: int | None = None,
+                 warnings: list[str] | None = None) -> list[str]:
+    plan = await build_dm_plan(bot, guild, roles, user_id)
+    targets = plan.targets[:limit] if limit else plan.targets
+    panel = next((p["channel_id"] for p in await bot.db.get_panels(guild.id) if p["channel_id"]), None)
+    lines = [f"Rôle(s) : {', '.join(plan.roles) or 'aucun'} — type « {type_name or '—'} »"]
+    lines += list(warnings or [])
+    lines.append(f"Membres à prévenir en message privé : {len(plan.targets)}" + (f" (limités à {len(targets)})" if limit else ""))
+    for reason, count in sorted(plan.skipped.items(), key=lambda kv: -kv[1]):
+        lines.append(f"  ignorés — {reason} : {count}")
+    if not send:
+        lines += [f"  → {m.display_name}" for m in targets[:12]] + ([f"  … et {len(targets) - 12} autres"] if len(targets) > 12 else [])
+        lines.append("SIMULATION : aucun message n'a été envoyé.")
+        return lines
+    sent = closed = failed = 0
+    for n, member in enumerate(targets, 1):
+        try:
+            await member.send(view=dm_view(texts, member, panel, type_name))
+            await bot.db.add_notice(member.id, DM_KIND, member.id)
+            sent += 1
+        except discord.Forbidden:        # private messages closed (or the member blocked the bot)
+            closed += 1
+        except discord.HTTPException as exc:
+            failed += 1
+            if exc.code == TOO_FAST:
+                lines.append("ARRÊT : Discord limite l'ouverture de messages privés trop rapides. "
+                             "Les messages déjà envoyés sont mémorisés : relance plus tard, seuls les autres seront prévenus.")
+                break
+            log.warning("Message privé impossible pour %s : %s", member.id, exc.text or exc)
+        if n % 10 == 0:
+            log.info("[notice] progression : %d / %d (envoyés %d, MP fermés %d, échecs %d)", n, len(targets), sent, closed, failed)
+        await asyncio.sleep(DM_DELAY)
+    lines.append(f"ENVOI TERMINÉ : {sent} message(s) privé(s) envoyé(s), {closed} avec MP fermés, {failed} échec(s).")
+    return lines
+
+
+async def run_pending_dm(bot: "TicketBot") -> None:
+    """`data/notify_role_dm.txt` : `malheur dry type="Support Bosseur"` / `send` / `limit=N` / `user=ID` / `role=<nom ou ID>`."""
+    path = os.path.join(os.path.dirname(os.path.abspath(bot.db.path)), "notify_role_dm.txt")
+    if not os.path.exists(path):
+        return
+    try:
+        with open(path, encoding="utf-8") as f:
+            tokens = shlex.split(f.read())
+        os.replace(path, path + ".done")
+        preset = load_preset(tokens[0] if tokens else "")
+        texts = ((preset or {}).get("notices") or {}).get(DM_KIND)
+        if not texts or not {"fr", "en"} <= set(texts):
+            raise ValueError(f"aucun texte `notices.{DM_KIND}` (fr + en) dans le préréglage")
+        guilds = list(bot.guilds)
+        if len(guilds) != 1:
+            raise ValueError("le bot doit être sur un seul serveur")
+        opt = {t.split("=", 1)[0]: t.split("=", 1)[1] for t in tokens[1:] if "=" in t}
+        mode = "send" if "send" in tokens[1:] else "dry"
+        roles, type_name, warnings = await resolve_roles(bot, guilds[0], opt.get("type"), opt.get("role"))
+        if not roles:
+            raise ValueError("aucun rôle trouvé" + (" : " + " ; ".join(warnings) if warnings else ""))
+        if mode == "send" and any("AUCUN panel" in w for w in warnings):
+            raise ValueError("envoi refusé : " + " ; ".join(warnings))
+        limit = int(opt["limit"]) if opt.get("limit", "").isdigit() else None
+        user_id = int(opt["user"]) if opt.get("user", "").isdigit() else None
+        log.info("[notice] messages privés — démarrage (%s)", mode)
+        for line in await run_dm(bot, guilds[0], texts, roles, type_name, mode == "send", limit, user_id, warnings):
+            log.info("[notice] %s", line)
+    except Exception as exc:  # noqa: BLE001 - never block the bot start
+        log.error("Messages privés impossibles : %s", exc)
