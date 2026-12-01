@@ -141,8 +141,10 @@ class Tickets(commands.Cog):
             await self.bot.db.update_type(new_type["id"], discord_category_ids=new_ids)
         ticket = {**ticket, "type_id": new_type["id"]}
         await self.bot.db.update_ticket(ticket["id"], type_id=new_type["id"])
-        await interaction.channel.edit(category=category,
-                                       overwrites=self.s.build_overwrites(guild, ticket, new_type, settings))
+        template = new_type.get("channel_name_template") or settings["channel_name_template"]
+        name = self.s._channel_name(template, ticket, new_type, guild.get_member(ticket["owner_id"]))   # new type in the name
+        await self.s._with_safe_name(interaction.channel.edit, name, category=category,
+                                     overwrites=self.s.build_overwrites(guild, ticket, new_type, settings))
         await self.s.refresh_control(guild, ticket)
         shown = i18n.localize_type(new_type, ticket.get("language"))
         await interaction.channel.send(view=layouts.notice(self.s.tr(
