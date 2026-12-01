@@ -64,6 +64,15 @@ python run.py
 
 > Ne mets jamais le token dans un fichier versionné : `.env` est ignoré par git, et l'archive fournie ne le contient pas. Les sauvegardes du panel conservent `data/` (base SQLite et transcriptions).
 
+## 📦 Préréglages (configuration clé en main)
+
+Un préréglage remplit d'un coup les types de tickets (avec leurs formulaires), le panel, les réponses rapides et les réglages. Ceux fournis sont dans `presets/` (par ex. `malheur.json` : serveur de création UGC Roblox, en français avec traduction anglaise).
+
+- **Depuis le dashboard** : *Préréglages* → *Appliquer*.
+- **Sans dashboard**, une seule fois au démarrage : crée le fichier `data/apply_preset.txt` contenant `malheur` (suivi de l'ID du serveur s'il y en a plusieurs). Le bot l'applique, écrit le compte rendu dans la console, puis renomme le fichier en `.done`.
+- **Application prudente** : rien n'est supprimé, et les choix propres au serveur ne sont jamais écrasés (rôles staff/admin, salons de logs et de transcriptions, catégories d'archives, rôles de langue). Les types portant le même nom et le panel existant sont mis à jour au lieu d'être dupliqués ; les catégories « tickets » et « archives » sont reprises seulement si une seule correspond au nom.
+- **Créer le tien** : copie `presets/malheur.json` et adapte-le (le test `test_presets` vérifie les limites de Discord : 5 questions par type, libellés de 45 caractères, etc.).
+
 ## 🌐 Tickets multilingues
 
 Pour l'activer : **Dashboard › Paramètres › Langues**. Coche les langues proposées et choisis la langue par défaut.

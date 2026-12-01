@@ -1,0 +1,413 @@
+{
+  "meta": {
+    "title": "Malheur — création UGC Roblox (FR + EN)",
+    "description": "5 types de tickets (commande UGC, recrutement, support, partenariat, signalement) avec leurs formulaires, le panel, 16 réponses rapides FR/EN et les réglages (français par défaut, traduction anglaise et automatique)."
+  },
+  "settings": {
+    "languages": [
+      "fr",
+      "en"
+    ],
+    "default_language": "fr",
+    "auto_detect_language": true,
+    "language_selector": true,
+    "staff_language": "fr",
+    "translation_enabled": true,
+    "translate_member_to_staff": true,
+    "translate_staff_to_member": true,
+    "translation_only_if_different": true,
+    "translation_ignore_prefix": "!nt",
+    "translation_min_chars": 3,
+    "translation_daily_char_limit": 15000,
+    "max_open_tickets": 2,
+    "channel_name_template": "{type}-{number}",
+    "closed_name_template": "ferme-{number}",
+    "accent_color": "#5865F2",
+    "close_reason_required": false,
+    "dm_transcript": true,
+    "dm_on_blacklist": true,
+    "claim_lock": false,
+    "allow_member_closerequest": true,
+    "ping_staff_on_open": true,
+    "rating_enabled": true,
+    "inactivity_hours": 0,
+    "inactivity_grace_hours": 12,
+    "delete_archived_after_days": 0
+  },
+  "types": [
+    {
+      "name": "Commande UGC",
+      "emoji": "🎨",
+      "button_style": "success",
+      "color": "#f97316",
+      "description": "Commander un item UGC (vêtement, accessoire, pack…)",
+      "welcome_message": "Salut {user} 👋\nMerci pour ta commande ! 🎨 Un membre de l'équipe va regarder ta demande et revenir vers toi pour valider les détails (style, délais…).\n📎 Tu peux envoyer des images ou des liens de référence directement ici.",
+      "questions": [
+        {
+          "label": "Pseudo Roblox",
+          "placeholder": "Ton pseudo exact sur Roblox",
+          "style": "short",
+          "required": true,
+          "max_length": 50
+        },
+        {
+          "label": "Type d'item",
+          "placeholder": "Vêtement, accessoire, pack, emote…",
+          "style": "short",
+          "required": true,
+          "max_length": 100
+        },
+        {
+          "label": "Ton idée / style",
+          "placeholder": "Décris ce que tu veux (style cité, 92i, couleurs…)",
+          "style": "paragraph",
+          "required": true,
+          "max_length": 1000
+        },
+        {
+          "label": "Références (liens, images)",
+          "placeholder": "Liens d'inspiration, moodboard, exemples…",
+          "style": "paragraph",
+          "required": false,
+          "max_length": 500
+        },
+        {
+          "label": "Budget et délai souhaités",
+          "placeholder": "Ex : 500 Robux, pour le 15 du mois",
+          "style": "short",
+          "required": false,
+          "max_length": 100
+        }
+      ],
+      "translations": {
+        "en": {
+          "name": "UGC Order",
+          "description": "Order a UGC item (clothing, accessory, pack…)",
+          "welcome_message": "Hey {user} 👋\nThanks for your order! 🎨 A team member will look at your request and get back to you to confirm the details (style, deadline…).\n📎 You can send images or reference links right here.",
+          "questions": [
+            {
+              "label": "Roblox username",
+              "placeholder": "Your exact Roblox username"
+            },
+            {
+              "label": "Item type",
+              "placeholder": "Clothing, accessory, pack, emote…"
+            },
+            {
+              "label": "Your idea / style",
+              "placeholder": "Describe what you want (French urban style, colors…)"
+            },
+            {
+              "label": "References (links, images)",
+              "placeholder": "Inspiration links, moodboard, examples…"
+            },
+            {
+              "label": "Budget and desired deadline",
+              "placeholder": "E.g. 500 Robux, by the 15th"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Recrutement",
+      "emoji": "🧑‍🎨",
+      "button_style": "primary",
+      "color": "#22c55e",
+      "description": "Postuler pour rejoindre l'équipe de créateurs",
+      "welcome_message": "Salut {user} 👋\nMerci pour ta candidature ! 🧑‍🎨 Le staff va étudier ton profil et ton portfolio, puis te répondra ici. Pas de panique si ça prend un peu de temps.",
+      "questions": [
+        {
+          "label": "Pseudo Roblox",
+          "placeholder": "Ton pseudo exact sur Roblox",
+          "style": "short",
+          "required": true,
+          "max_length": 50
+        },
+        {
+          "label": "Poste visé",
+          "placeholder": "Modélisation 3D, textures, design, community…",
+          "style": "short",
+          "required": true,
+          "max_length": 100
+        },
+        {
+          "label": "Ton expérience en UGC",
+          "placeholder": "Items déjà créés, outils utilisés (Blender, Photoshop…)",
+          "style": "paragraph",
+          "required": true,
+          "max_length": 1000
+        },
+        {
+          "label": "Portfolio (liens)",
+          "placeholder": "Lien Roblox, Discord, ArtStation, Drive…",
+          "style": "paragraph",
+          "required": true,
+          "max_length": 500
+        },
+        {
+          "label": "Tes disponibilités",
+          "placeholder": "Ex : soirs et week-ends",
+          "style": "short",
+          "required": false,
+          "max_length": 100
+        }
+      ],
+      "translations": {
+        "en": {
+          "name": "Recruitment",
+          "description": "Apply to join the creator team",
+          "welcome_message": "Hey {user} 👋\nThanks for applying! 🧑‍🎨 The staff will review your profile and portfolio, then answer you here. Don't worry if it takes a little while.",
+          "questions": [
+            {
+              "label": "Roblox username",
+              "placeholder": "Your exact Roblox username"
+            },
+            {
+              "label": "Position",
+              "placeholder": "3D modeling, textures, design, community…"
+            },
+            {
+              "label": "Your UGC experience",
+              "placeholder": "Items you already made, tools you use (Blender, Photoshop…)"
+            },
+            {
+              "label": "Portfolio (links)",
+              "placeholder": "Roblox, Discord, ArtStation, Drive link…"
+            },
+            {
+              "label": "Your availability",
+              "placeholder": "E.g. evenings and weekends"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Support",
+      "emoji": "🛠️",
+      "button_style": "secondary",
+      "color": "#5865f2",
+      "description": "Une question ou un souci ? On t'aide.",
+      "welcome_message": "Salut {user} 👋\nTu as ouvert un ticket **Support**. Explique ton souci avec un maximum de détails (captures d'écran bienvenues), un membre de l'équipe arrive.",
+      "questions": [
+        {
+          "label": "Sujet",
+          "placeholder": "Résume ton souci en quelques mots",
+          "style": "short",
+          "required": true,
+          "max_length": 100
+        },
+        {
+          "label": "Explique ton problème",
+          "placeholder": "Plus tu es précis, plus on va vite 👀",
+          "style": "paragraph",
+          "required": true,
+          "max_length": 1000
+        }
+      ],
+      "translations": {
+        "en": {
+          "name": "Support",
+          "description": "A question or an issue? We've got you.",
+          "welcome_message": "Hey {user} 👋\nYou opened a **Support** ticket. Explain your issue with as much detail as possible (screenshots welcome), a team member is on the way.",
+          "questions": [
+            {
+              "label": "Subject",
+              "placeholder": "Sum up your issue in a few words"
+            },
+            {
+              "label": "Describe your problem",
+              "placeholder": "The more precise you are, the faster we go 👀"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Partenariat",
+      "emoji": "🤝",
+      "button_style": "secondary",
+      "color": "#0ea5e9",
+      "description": "Proposer une collab, un sponsoring ou un échange",
+      "welcome_message": "Salut {user} 👋\nMerci pour ta proposition de partenariat 🤝 L'équipe va l'étudier et te répondre ici.",
+      "questions": [
+        {
+          "label": "Nom du projet / serveur",
+          "placeholder": "Ex : nom de ton serveur ou de ton groupe Roblox",
+          "style": "short",
+          "required": true,
+          "max_length": 100
+        },
+        {
+          "label": "Ta proposition",
+          "placeholder": "Explique ce que tu proposes et ce que tu attends de nous",
+          "style": "paragraph",
+          "required": true,
+          "max_length": 1000
+        },
+        {
+          "label": "Lien utile",
+          "placeholder": "Serveur Discord, groupe Roblox, portfolio…",
+          "style": "short",
+          "required": false,
+          "max_length": 200
+        }
+      ],
+      "translations": {
+        "en": {
+          "name": "Partnership",
+          "description": "Propose a collab, sponsorship or exchange",
+          "welcome_message": "Hey {user} 👋\nThanks for your partnership proposal 🤝 The team will review it and answer you here.",
+          "questions": [
+            {
+              "label": "Project / server name",
+              "placeholder": "E.g. your server or Roblox group name"
+            },
+            {
+              "label": "Your proposal",
+              "placeholder": "Explain what you offer and what you expect from us"
+            },
+            {
+              "label": "Useful link",
+              "placeholder": "Discord server, Roblox group, portfolio…"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Signalement",
+      "emoji": "🚨",
+      "button_style": "danger",
+      "color": "#ef4444",
+      "description": "Signaler un membre ou un problème",
+      "welcome_message": "Salut {user} 👋\nMerci pour ton signalement 🚨 Un modérateur va regarder ça rapidement. Seul le staff a accès à ce salon. N'hésite pas à joindre des preuves (captures, vidéos).",
+      "questions": [
+        {
+          "label": "Membre concerné",
+          "placeholder": "Pseudo Discord ou ID",
+          "style": "short",
+          "required": true,
+          "max_length": 100
+        },
+        {
+          "label": "Que s'est-il passé ?",
+          "placeholder": "Raconte les faits le plus précisément possible",
+          "style": "paragraph",
+          "required": true,
+          "max_length": 1000
+        },
+        {
+          "label": "Preuves",
+          "placeholder": "Liens de captures, vidéos, messages…",
+          "style": "paragraph",
+          "required": false,
+          "max_length": 500
+        }
+      ],
+      "translations": {
+        "en": {
+          "name": "Report",
+          "description": "Report a member or an issue",
+          "welcome_message": "Hey {user} 👋\nThanks for your report 🚨 A moderator will look into it quickly. Only the staff can see this channel. Feel free to attach evidence (screenshots, videos).",
+          "questions": [
+            {
+              "label": "Member concerned",
+              "placeholder": "Discord username or ID"
+            },
+            {
+              "label": "What happened?",
+              "placeholder": "Tell the facts as precisely as possible"
+            },
+            {
+              "label": "Evidence",
+              "placeholder": "Links to screenshots, videos, messages…"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "panel": {
+    "title": "🎫 Malheur Support",
+    "description": "Besoin d'aide, une commande UGC à passer ou envie de rejoindre l'équipe ? Ouvre un ticket, on s'en occupe ! 🇫🇷\n\n**Comment ça marche ?**\n- Choisis la catégorie qui correspond à ta demande avec les boutons ci-dessous.\n- Un salon privé est créé : seuls toi et le staff peuvent le voir.\n- Explique ta demande le plus précisément possible (captures d'écran et références bienvenues).\n- Une fois ton ticket traité, le staff le ferme et tu reçois la transcription en message privé.\n\n**À savoir**\n- N'ouvre pas de ticket pour rien : les abus (spam, tickets inutiles, fausses demandes) peuvent être sanctionnés par une interdiction d'ouvrir des tickets.\n- Garde tes messages privés ouverts pour recevoir la transcription.",
+    "mode": "buttons",
+    "placeholder": "Choisis le type de ticket…",
+    "footer": "Malheur · Création UGC Roblox",
+    "translations": {
+      "en": {
+        "title": "🎫 Malheur Support",
+        "description": "Need help, want to place a UGC order or join the team? Open a ticket, we've got you! 🇫🇷\n\n**How does it work?**\n- Pick the category that matches your request with the buttons below.\n- A private channel is created: only you and the staff can see it.\n- Describe your request as precisely as you can (screenshots and references are welcome).\n- Once your ticket is handled, the staff closes it and you receive the transcript by direct message.\n\n**Good to know**\n- Don't open tickets for nothing: abuse (spam, useless tickets, fake requests) can result in a ban from opening tickets.\n- Keep your direct messages open so you can receive the transcript.",
+        "placeholder": "Choose a ticket type…",
+        "footer": "Malheur · Roblox UGC creation"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "bienvenue-fr",
+      "content": "Salut {user} 👋 Bienvenue ! {staff} s'occupe de ta demande. N'hésite pas à ajouter un maximum de détails."
+    },
+    {
+      "name": "bienvenue-en",
+      "content": "Hey {user} 👋 Welcome! {staff} is taking care of your request. Feel free to add as many details as you can."
+    },
+    {
+      "name": "delais-fr",
+      "content": "⏳ Merci de ta patience {user} ! Nous traitons les demandes dans l'ordre d'arrivée. On revient vers toi dès que possible, inutile de relancer."
+    },
+    {
+      "name": "delais-en",
+      "content": "⏳ Thanks for your patience {user}! We handle requests in the order they arrive. We'll get back to you as soon as possible, no need to follow up."
+    },
+    {
+      "name": "infos-manquantes-fr",
+      "content": "📝 Il nous manque quelques informations pour avancer, {user} : peux-tu préciser ta demande (style, références, délai, pseudo Roblox) ?"
+    },
+    {
+      "name": "infos-manquantes-en",
+      "content": "📝 We're missing some information to move forward, {user}: could you give more details about your request (style, references, deadline, Roblox username)?"
+    },
+    {
+      "name": "references-fr",
+      "content": "🖼️ Peux-tu nous envoyer des images ou des liens de référence, {user} ? Ça nous aide énormément à coller à ce que tu veux."
+    },
+    {
+      "name": "references-en",
+      "content": "🖼️ Could you send us images or reference links, {user}? It helps us a lot to match what you want."
+    },
+    {
+      "name": "portfolio-fr",
+      "content": "🎨 Peux-tu nous envoyer ton portfolio ou des exemples de tes créations, {user} ? (lien Roblox, Discord, ArtStation, Drive…)"
+    },
+    {
+      "name": "portfolio-en",
+      "content": "🎨 Could you send us your portfolio or examples of your work, {user}? (Roblox, Discord, ArtStation, Drive link…)"
+    },
+    {
+      "name": "pseudo-roblox-fr",
+      "content": "🧱 Peux-tu nous confirmer ton pseudo Roblox exact, {user} ?"
+    },
+    {
+      "name": "pseudo-roblox-en",
+      "content": "🧱 Could you confirm your exact Roblox username, {user}?"
+    },
+    {
+      "name": "regles-fr",
+      "content": "📜 Pense à lire les règles du serveur, {user}. Merci de rester respectueux : tout abus peut mener à des sanctions."
+    },
+    {
+      "name": "regles-en",
+      "content": "📜 Please read the server rules, {user}. Stay respectful: any abuse can lead to sanctions."
+    },
+    {
+      "name": "cloture-fr",
+      "content": "✅ {user}, si tu n'as plus de question, on peut fermer ce ticket. Utilise `/closerequest` pour demander la fermeture : un membre du staff la validera."
+    },
+    {
+      "name": "cloture-en",
+      "content": "✅ {user}, if you have no more questions we can close this ticket. Use `/closerequest` to request closing: a staff member will confirm."
+    }
+  ]
+}

@@ -1,0 +1,212 @@
+"""Bundled configuration presets: ticket types, panel, tags and settings filled in one go.
+
+A preset is a JSON file in `presets/`. Applying one is conservative by design:
+  - nothing is ever deleted;
+  - the choices that depend on the server itself (staff / admin roles, log and transcript channels, archive
+    categories, language roles) are never overwritten;
+  - a ticket type with the same name as one of the preset is updated (not duplicated), and the existing panel
+    is updated instead of creating a second one.
+It can be applied from the dashboard (Préréglages) or once at startup by dropping `data/apply_preset.txt`
+(content: the preset name, optionally followed by a guild id).
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import unicodedata
+from typing import TYPE_CHECKING, Optional
+
+import discord
+
+from .settings import DEFAULT_SETTINGS
+
+if TYPE_CHECKING:
+    from .bot import TicketBot
+
+log = logging.getLogger("tickets.preset")
+
+PRESET_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "presets")
+NAME_RE = re.compile(r"^[a-z0-9_-]{1,40}$")
+PROTECTED_SETTINGS = {
+    "staff_role_ids", "admin_role_ids", "archive_category_ids", "log_channel_id",
+    "transcript_channel_id", "language_role_ids",
+}
+TYPE_FIELDS = ("name", "emoji", "description", "button_style", "color", "welcome_message", "questions", "translations")
+PANEL_FIELDS = ("title", "description", "mode", "placeholder", "footer", "translations")
+
+
+def load_preset(name: str) -> Optional[dict]:
+    if not NAME_RE.match(name or ""):
+        return None
+    path = os.path.join(PRESET_DIR, f"{name}.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError) as exc:
+        log.error("Préréglage %s illisible : %s", name, exc)
+        return None
+    data.setdefault("meta", {})["name"] = name
+    return data
+
+
+def list_presets() -> list[dict]:
+    out = []
+    try:
+        names = sorted(f[:-5] for f in os.listdir(PRESET_DIR) if f.endswith(".json"))
+    except OSError:
+        return out
+    for name in names:
+        preset = load_preset(name)
+        if preset:
+            meta = preset["meta"]
+            out.append({"name": name, "title": meta.get("title", name), "description": meta.get("description", ""),
+                        "types": [t["name"] for t in preset.get("types", [])], "tags": len(preset.get("tags", [])),
+                        "languages": (preset.get("settings") or {}).get("languages", [])})
+    return out
+
+
+def _norm(text: str) -> str:
+    return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().casefold()
+
+
+def detect_categories(guild: discord.Guild) -> tuple[Optional[discord.CategoryChannel],
+                                                   Optional[discord.CategoryChannel], list[str]]:
+    """Find the server's own ticket / archive categories by name. Only an unambiguous match is used."""
+    notes: list[str] = []
+    archive = [c for c in guild.categories if any(w in _norm(c.name) for w in ("archiv", "ferme", "closed"))]
+    tickets = [c for c in guild.categories if "ticket" in _norm(c.name) and c not in archive
+               and not any(w in _norm(c.name) for w in ("log", "transcript"))]
+
+    def pick(found, label):
+        if len(found) == 1:
+            return found[0]
+        notes.append(f"catégorie {label} : " + ("aucune trouvée" if not found else
+                                               f"plusieurs possibles ({', '.join(c.name for c in found)})"))
+        return None
+    return pick(tickets, "de tickets"), pick(archive, "d'archives"), notes
+
+
+async def apply_preset(bot: "TicketBot", guild: discord.Guild, preset: dict) -> list[str]:
+    """Apply `preset` to `guild`. Returns a human readable report (French)."""
+    db = bot.db
+    report: list[str] = []
+    name = preset.get("meta", {}).get("name", "?")
+
+    ticket_cat, archive_cat, notes = detect_categories(guild)
+
+    # ---- settings (never the server-specific choices)
+    settings = dict(await db.get_settings(guild.id))
+    applied = [k for k in preset.get("settings", {}) if k in DEFAULT_SETTINGS and k not in PROTECTED_SETTINGS]
+    for key in applied:
+        settings[key] = preset["settings"][key]
+    for lang, texts in (preset.get("messages") or {}).items():
+        merged = dict(settings.get("messages_i18n", {}).get(lang, {}))
+        merged.update(texts)
+        settings.setdefault("messages_i18n", {})[lang] = merged
+    if archive_cat and not settings.get("archive_category_ids"):
+        settings["archive_category_ids"] = [archive_cat.id]
+        report.append(f"Catégorie d'archives : « {archive_cat.name} » (détectée)")
+    await db.save_settings(guild.id, settings)
+    settings = await db.get_settings(guild.id)
+    report.append(f"Réglages : {len(applied)} appliqués — langues {', '.join(settings['languages'])}, "
+                  f"traduction automatique {'activée' if settings['translation_enabled'] else 'désactivée'}")
+
+    # ---- ticket types (matched by name)
+    existing = {t["name"].casefold(): t for t in await db.get_types(guild.id)}
+    type_ids: list[int] = []
+    created, updated = [], []
+    for position, spec in enumerate(preset.get("types", [])):
+        values = {k: spec[k] for k in TYPE_FIELDS if k in spec}
+        values.update(position=position, enabled=1)
+        current = existing.get(spec["name"].casefold())
+        if current:
+            if ticket_cat and not current["discord_category_ids"]:
+                values["discord_category_ids"] = [ticket_cat.id]
+            await db.update_type(current["id"], **values)
+            type_ids.append(current["id"])
+            updated.append(spec["name"])
+        else:
+            if ticket_cat:
+                values["discord_category_ids"] = [ticket_cat.id]
+            type_ids.append(await db.create_type(guild.id, **values))
+            created.append(spec["name"])
+    if created:
+        report.append("Types créés : " + ", ".join(created))
+    if updated:
+        report.append("Types mis à jour : " + ", ".join(updated))
+    if ticket_cat:
+        report.append(f"Catégorie des tickets : « {ticket_cat.name} » (détectée, pour les types qui n'en avaient pas)")
+
+    # ---- panel (the existing one is updated, never duplicated)
+    spec = preset.get("panel")
+    if spec:
+        values = {k: spec[k] for k in PANEL_FIELDS if k in spec}
+        panels = await db.get_panels(guild.id)
+        if panels:
+            panel = panels[0]
+            ids = type_ids + [i for i in panel["type_ids"] if i not in type_ids]
+            await db.update_panel(panel["id"], type_ids=ids, **values)
+            report.append(f"Panel #{panel['id']} mis à jour" + (" (publié : le message Discord est actualisé)"
+                                                                  if panel["message_id"] else " (pas encore publié)"))
+        else:
+            pid = await db.create_panel(guild.id, type_ids=type_ids, **values)
+            report.append(f"Panel #{pid} créé (à publier depuis le dashboard : Panels)")
+
+    # ---- tags
+    for tag in preset.get("tags", []):
+        await db.set_tag(guild.id, tag["name"], tag["content"])
+    if preset.get("tags"):
+        report.append(f"Tags : {len(preset['tags'])} ajoutés ou mis à jour")
+
+    try:
+        await bot.tickets.refresh_panels(guild.id)
+    except Exception:  # noqa: BLE001 - the data is saved; the panel can be republished by hand
+        log.exception("Actualisation des panels impossible")
+
+    await db.log(guild.id, "preset", None, None, name)
+
+    # ---- what is left to the owner
+    todo = []
+    if not settings["staff_role_ids"]:
+        todo.append("rôles staff")
+    if not settings["admin_role_ids"]:
+        todo.append("rôles admin")
+    if not settings["log_channel_id"]:
+        todo.append("salon de logs")
+    if not settings["archive_category_ids"]:
+        todo.append("catégorie d'archives")
+    report.extend(notes)
+    if todo:
+        report.append("À régler dans Paramètres : " + ", ".join(todo))
+    return report
+
+
+async def apply_pending(bot: "TicketBot") -> None:
+    """One-shot startup hook: data/apply_preset.txt = « <preset> [guild id] ». The file is consumed."""
+    path = os.path.join(os.path.dirname(os.path.abspath(bot.db.path)), "apply_preset.txt")
+    if not os.path.exists(path):
+        return
+    try:
+        with open(path, encoding="utf-8") as f:
+            parts = f.read().split()
+        name = parts[0] if parts else ""
+        guild_id = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else None
+        preset = load_preset(name)
+        guilds = [bot.get_guild(guild_id)] if guild_id else list(bot.guilds)
+        if not preset:
+            raise ValueError(f"préréglage « {name} » introuvable")
+        if len(guilds) != 1 or guilds[0] is None:
+            raise ValueError("le bot doit être sur un seul serveur, ou l'ID du serveur doit figurer dans le fichier")
+        log.info("Application du préréglage « %s » sur %s…", name, guilds[0].name)
+        for line in await apply_preset(bot, guilds[0], preset):
+            log.info("[préréglage] %s", line)
+        os.replace(path, path + ".done")
+        log.info("Préréglage « %s » appliqué.", name)
+    except Exception as exc:  # noqa: BLE001 - never block the bot start
+        log.error("Préréglage non appliqué : %s", exc)
+        try:
+            os.replace(path, path + ".failed")
+        except OSError:
+            pass

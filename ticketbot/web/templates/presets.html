@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Préréglages{% endblock %}
+{% block crumbs %}{{ guild.name }} › Préréglages{% endblock %}
+{% block content %}
+{% if report %}
+<div class="card"><h3>✅ Préréglage appliqué</h3>
+  <ul>{% for line in report %}<li>{{ line }}</li>{% endfor %}</ul>
+  <small class="muted">Rien n'a été supprimé. Tu peux maintenant tout ajuster dans Paramètres, Types de tickets, Panels, Réponses (tags).</small>
+</div>
+{% endif %}
+<p class="muted">Un préréglage remplit d'un coup les types de tickets (avec leurs formulaires), le panel, les réponses rapides et les réglages.
+Il <b>ne touche jamais</b> à tes rôles staff/admin, à ton salon de logs, ton salon de transcriptions ni à tes catégories d'archives déjà choisis.
+Il met à jour les types qui portent le même nom et le panel existant, sans rien supprimer ni dupliquer.</p>
+{% for p in presets %}
+<div class="card"><h3>📦 {{ p.title }}</h3>
+  <p>{{ p.description }}</p>
+  <p><b>Types :</b> {{ p.types|join(", ") }}<br><b>Tags :</b> {{ p.tags }} · <b>Langues :</b> {{ p.languages|join(", ")|upper }}</p>
+  <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="preset" value="{{ p.name }}">
+    <button class="btn primary" onclick="return confirm('Appliquer ce préréglage ? Les textes des types portant le même nom et ceux du panel seront remplacés (rien n\'est supprimé).')">📦 Appliquer ce préréglage</button></form>
+</div>
+{% else %}<p class="muted">Aucun préréglage disponible.</p>{% endfor %}
+{% endblock %}

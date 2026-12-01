@@ -24,7 +24,7 @@ from core import layouts
 from core.config import config
 from core.layouts import PRIORITIES
 from core.service import TicketError
-from core import i18n, presence as presence_mod
+from core import i18n, presence as presence_mod, presets as presets_mod
 from core.i18n import LANGUAGES, MESSAGE_KEYS, MESSAGE_LABELS, UI_KEYS
 from core.settings import DEFAULT_SETTINGS
 from core.utils import human_duration, is_admin, is_any_staff
@@ -726,6 +726,26 @@ async def blacklist_action(request, guild):
     except TicketError as exc:
         raise redirect(url, str(exc), error=True)
     raise redirect(url, "Membre blacklisté ✔")
+
+
+# =================================================================== presets
+
+@routes.get("/g/{gid}/presets")
+@guild_page("admin")
+async def presets_page(request, guild):
+    return await render("presets.html", request, {"presets": presets_mod.list_presets(), "report": None})
+
+
+@routes.post("/g/{gid}/presets")
+@guild_page("admin")
+async def presets_apply(request, guild):
+    data = await request.post()
+    preset = presets_mod.load_preset(form_str(data, "preset", 40))
+    if not preset:
+        raise redirect(f"/g/{guild.id}/presets", "Préréglage introuvable.", error=True)
+    report = await presets_mod.apply_preset(bot_of(request), guild, preset)
+    await bot_of(request).db.log(guild.id, "web_preset", request["user"]["user_id"], None, preset["meta"]["name"])
+    return await render("presets.html", request, {"presets": presets_mod.list_presets(), "report": report})
 
 
 # =================================================================== bot status (global, bot owners only)
