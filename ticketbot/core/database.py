@@ -80,7 +80,8 @@ CREATE TABLE IF NOT EXISTS tickets (
     rating              INTEGER,
     first_response_at   INTEGER,
     language            TEXT,
-    translate           INTEGER NOT NULL DEFAULT 1
+    translate           INTEGER NOT NULL DEFAULT 1,
+    roblox              TEXT NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS idx_tickets_guild_status ON tickets(guild_id, status);
 CREATE INDEX IF NOT EXISTS idx_tickets_owner ON tickets(guild_id, owner_id);
@@ -135,9 +136,9 @@ CREATE TABLE IF NOT EXISTS bot_config (
 
 JSON_COLUMNS = {
     "discord_category_ids", "staff_role_ids", "ping_role_ids", "required_role_ids",
-    "questions", "type_ids", "answers", "participants", "translations",
+    "questions", "type_ids", "answers", "participants", "translations", "roblox",
 }
-JSON_DICT_COLUMNS = {"translations"}
+JSON_DICT_COLUMNS = {"translations", "roblox"}
 
 # Columns added after the first release: (table, column, definition)
 MIGRATIONS = [
@@ -145,6 +146,7 @@ MIGRATIONS = [
     ("ticket_types", "translations", "TEXT NOT NULL DEFAULT '{}'"),
     ("panels", "translations", "TEXT NOT NULL DEFAULT '{}'"),
     ("tickets", "translate", "INTEGER NOT NULL DEFAULT 1"),
+    ("tickets", "roblox", "TEXT NOT NULL DEFAULT '{}'"),
 ]
 
 

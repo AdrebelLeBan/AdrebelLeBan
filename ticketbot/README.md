@@ -64,6 +64,16 @@ python run.py
 
 > Ne mets jamais le token dans un fichier versionné : `.env` est ignoré par git, et l'archive fournie ne le contient pas. Les sauvegardes du panel conservent `data/` (base SQLite et transcriptions).
 
+## 🧱 Groupe Roblox
+
+Le bot vérifie si le membre est dans ton groupe Roblox, via les API publiques de Roblox (aucune clé nécessaire).
+
+- **Réglage** : *Paramètres › Groupe Roblox*, avec l'ID du groupe (le nombre dans `roblox.com/groups/<ID>/nom`). Vide = désactivé.
+- **Automatique à l'ouverture** : si le formulaire du ticket contient une question dont le libellé mentionne « Roblox » (ex. *Pseudo Roblox*), le résultat s'affiche dans le message du ticket : ✅ dans le groupe (avec son rôle), ❌ pas dans le groupe, ⚠️ pseudo introuvable ou vérification indisponible. Le nom est un lien vers le profil Roblox.
+- **Bouton « Revérifier Roblox »** (membre ou staff) : utile quand le membre vient de rejoindre le groupe. La revérification repart de l'identifiant Roblox, donc elle marche même si le compte a été renommé. Un délai de 10 secondes évite le spam.
+- **`/roblox <pseudo>`** (staff) : vérifier n'importe quel pseudo, dans ou hors ticket.
+- **Limites à connaître** : le pseudo est celui que le membre a **tapé**, rien ne prouve que le compte lui appartient (pour une liaison vérifiée Discord ↔ Roblox il faut un service comme Bloxlink ou RoVer). Une panne de Roblox n'empêche jamais d'ouvrir un ticket : la vérification est simplement marquée « indisponible ».
+
 ## 📦 Préréglages (configuration clé en main)
 
 Un préréglage remplit d'un coup les types de tickets (avec leurs formulaires), le panel, les réponses rapides et les réglages. Ceux fournis sont dans `presets/` (par ex. `malheur.json` : serveur de création UGC Roblox, en français avec traduction anglaise).

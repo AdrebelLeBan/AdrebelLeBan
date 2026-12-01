@@ -34,6 +34,8 @@ DEFAULT_SETTINGS: dict = {
     "translation_ignore_prefix": "!nt",    # messages starting with this are never translated
     "translation_min_chars": 3,            # minimum number of letters
     "translation_daily_char_limit": 0,     # 0 = unlimited (protects your API bill)
+    # Roblox group: tickets whose form asks for a « … Roblox … » username show whether the member is in it
+    "roblox_group_id": None,
     # Behaviour
     "max_open_tickets": 1,
     "channel_name_template": "{type}-{number}",
@@ -75,6 +77,10 @@ def merge_settings(stored: dict | None) -> dict:
     if result["default_language"] not in langs:
         langs.insert(0, result["default_language"])
     result["languages"] = langs
+    try:   # group id: a positive integer or nothing
+        result["roblox_group_id"] = int(result["roblox_group_id"]) or None if result["roblox_group_id"] else None
+    except (TypeError, ValueError):
+        result["roblox_group_id"] = None
     result["language_role_ids"] = {
         code: [int(r) for r in ids] for code, ids in (result.get("language_role_ids") or {}).items()
         if code in LANGUAGES and isinstance(ids, list)

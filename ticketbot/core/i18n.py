@@ -99,6 +99,13 @@ STRINGS: dict[str, dict[str, str]] = {
         "tr_generated": "Transcription générée automatiquement",
         "auto_translation": "Traduction automatique",
         "permanent": "Définitive",
+        "roblox_member": "✅ {name} est dans le groupe {group} — rôle : **{role}**",
+        "roblox_not_member": "❌ {name} n'est **pas** dans le groupe {group}",
+        "roblox_not_found": "⚠️ Pseudo Roblox « {name} » introuvable (utilise le nom d'utilisateur, pas le nom affiché)",
+        "roblox_error": "⚠️ Vérification Roblox indisponible pour le moment",
+        "btn_roblox": "Revérifier Roblox",
+        "roblox_rechecked": "🔄 Vérification Roblox mise à jour.",
+        "roblox_wait": "Patiente quelques secondes avant de revérifier.",
     },
     # ------------------------------------------------------------------ ENGLISH
     "en": {
@@ -151,6 +158,13 @@ STRINGS: dict[str, dict[str, str]] = {
         "tr_generated": "Automatically generated transcript",
         "auto_translation": "Automatic translation",
         "permanent": "Permanent",
+        "roblox_member": "✅ {name} is in the group {group} — role: **{role}**",
+        "roblox_not_member": "❌ {name} is **not** in the group {group}",
+        "roblox_not_found": "⚠️ Roblox username “{name}” not found (use the username, not the display name)",
+        "roblox_error": "⚠️ Roblox check unavailable right now",
+        "btn_roblox": "Recheck Roblox",
+        "roblox_rechecked": "🔄 Roblox check updated.",
+        "roblox_wait": "Please wait a few seconds before checking again.",
     },
     # ------------------------------------------------------------------ ESPAÑOL
     "es": {
@@ -203,6 +217,13 @@ STRINGS: dict[str, dict[str, str]] = {
         "tr_generated": "Transcripción generada automáticamente",
         "auto_translation": "Traducción automática",
         "permanent": "Permanente",
+        "roblox_member": "✅ {name} está en el grupo {group} — rol: **{role}**",
+        "roblox_not_member": "❌ {name} **no** está en el grupo {group}",
+        "roblox_not_found": "⚠️ Usuario de Roblox «{name}» no encontrado (usa el nombre de usuario, no el nombre visible)",
+        "roblox_error": "⚠️ Verificación de Roblox no disponible por ahora",
+        "btn_roblox": "Verificar Roblox de nuevo",
+        "roblox_rechecked": "🔄 Verificación de Roblox actualizada.",
+        "roblox_wait": "Espera unos segundos antes de volver a verificar.",
     },
     # ------------------------------------------------------------------ DEUTSCH
     "de": {
@@ -255,6 +276,13 @@ STRINGS: dict[str, dict[str, str]] = {
         "tr_generated": "Automatisch erstelltes Protokoll",
         "auto_translation": "Automatische Übersetzung",
         "permanent": "Dauerhaft",
+        "roblox_member": "✅ {name} ist in der Gruppe {group} — Rolle: **{role}**",
+        "roblox_not_member": "❌ {name} ist **nicht** in der Gruppe {group}",
+        "roblox_not_found": "⚠️ Roblox-Name „{name}“ nicht gefunden (nutze den Benutzernamen, nicht den Anzeigenamen)",
+        "roblox_error": "⚠️ Roblox-Prüfung momentan nicht verfügbar",
+        "btn_roblox": "Roblox erneut prüfen",
+        "roblox_rechecked": "🔄 Roblox-Prüfung aktualisiert.",
+        "roblox_wait": "Bitte warte einige Sekunden, bevor du erneut prüfst.",
     },
     # ------------------------------------------------------------------ ITALIANO
     "it": {
@@ -307,6 +335,13 @@ STRINGS: dict[str, dict[str, str]] = {
         "tr_generated": "Trascrizione generata automaticamente",
         "auto_translation": "Traduzione automatica",
         "permanent": "Permanente",
+        "roblox_member": "✅ {name} è nel gruppo {group} — ruolo: **{role}**",
+        "roblox_not_member": "❌ {name} **non** è nel gruppo {group}",
+        "roblox_not_found": "⚠️ Nome Roblox «{name}» non trovato (usa il nome utente, non il nome visualizzato)",
+        "roblox_error": "⚠️ Verifica Roblox non disponibile al momento",
+        "btn_roblox": "Ricontrolla Roblox",
+        "roblox_rechecked": "🔄 Verifica Roblox aggiornata.",
+        "roblox_wait": "Attendi qualche secondo prima di ricontrollare.",
     },
     # ------------------------------------------------------------------ PORTUGUÊS
     "pt": {
@@ -359,6 +394,13 @@ STRINGS: dict[str, dict[str, str]] = {
         "tr_generated": "Transcrição gerada automaticamente",
         "auto_translation": "Tradução automática",
         "permanent": "Permanente",
+        "roblox_member": "✅ {name} está no grupo {group} — cargo: **{role}**",
+        "roblox_not_member": "❌ {name} **não** está no grupo {group}",
+        "roblox_not_found": "⚠️ Usuário Roblox “{name}” não encontrado (use o nome de usuário, não o nome de exibição)",
+        "roblox_error": "⚠️ Verificação do Roblox indisponível no momento",
+        "btn_roblox": "Verificar Roblox novamente",
+        "roblox_rechecked": "🔄 Verificação do Roblox atualizada.",
+        "roblox_wait": "Aguarde alguns segundos antes de verificar novamente.",
     },
 }
 

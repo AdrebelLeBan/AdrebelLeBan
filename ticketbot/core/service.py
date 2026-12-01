@@ -12,6 +12,7 @@ from . import i18n, layouts
 from .config import config
 from .database import now
 from .interactions import QuestionsModal, ReasonModal
+from .roblox import clean_username
 from .transcript import as_file, build_transcript, save_transcript
 from .utils import (expires_text, fmt, is_admin, is_any_staff, is_staff, parse_duration, slugify, ts)
 
@@ -274,8 +275,14 @@ class TicketService:
             topic=f"Ticket #{number:04d} • {member} ({member.id}) • {ttype['name']} • {i18n.label(lang)}",
             reason=f"Ticket ouvert par {member}",
         )
+        roblox: dict = {}
+        group_id = settings.get("roblox_group_id")
+        pseudo = self.roblox_name_from_answers(answers) if group_id else ""
+        if pseudo:   # never blocks the ticket: a failed check is shown as such, with a « recheck » button
+            roblox = await self.bot.roblox.check(pseudo, int(group_id))
         tid = await self.db.create_ticket(guild_id=guild.id, number=number, channel_id=channel.id,
-                                          owner_id=member.id, type_id=ttype["id"], answers=answers, language=lang)
+                                          owner_id=member.id, type_id=ttype["id"], answers=answers, language=lang,
+                                          roblox=roblox)
         ticket = await self.db.get_ticket(tid)
         self.open_channels[channel.id] = tid
         msg = await channel.send(
@@ -295,6 +302,42 @@ class TicketService:
             f"**Langue** {i18n.label(lang)}",
         ], layouts.COLOR_OK)
         return {**ticket, "control_message_id": msg.id}
+
+    # ================================================================ roblox group check
+
+    @staticmethod
+    def roblox_name_from_answers(answers: list[dict]) -> str:
+        """The username typed in the form question whose label mentions « Roblox » (e.g. « Pseudo Roblox »)."""
+        for qa in answers or []:
+            if "roblox" in (qa.get("question") or "").casefold():
+                return clean_username(qa.get("answer"))
+        return ""
+
+    async def recheck_roblox(self, guild: discord.Guild, ticket: dict, actor_id: int | None = None) -> dict:
+        settings = await self.db.get_settings(guild.id)
+        previous = ticket.get("roblox") or {}
+        group_id = settings.get("roblox_group_id")
+        if not group_id or not previous.get("name"):
+            raise TicketError("Aucun contrôle Roblox pour ce ticket.")
+        if now() - int(previous.get("checked_at") or 0) < 10:
+            raise TicketError(self.tr(settings, ticket, "roblox_wait"))
+        result = await self.bot.roblox.check(previous["name"], int(group_id), force=True,
+                                             user_id=previous.get("user_id"))
+        await self.db.update_ticket(ticket["id"], roblox=result)
+        await self.refresh_control(guild, {**ticket, "roblox": result})
+        await self.db.log(guild.id, "roblox_recheck", actor_id, ticket["id"], result["status"])
+        return result
+
+    async def button_roblox(self, interaction, ticket_id: int):
+        loaded = await self.load_by_id(interaction, ticket_id, "participant")
+        if not loaded:
+            return
+        await interaction.response.defer(ephemeral=True)
+        try:
+            await self.recheck_roblox(interaction.guild, loaded[0], interaction.user.id)
+            await self.reply(interaction, layouts.ok(self.tr(loaded[1], loaded[0], "roblox_rechecked")))
+        except TicketError as exc:
+            await self.reply(interaction, layouts.error(str(exc)))
 
     # ================================================================ claim
 

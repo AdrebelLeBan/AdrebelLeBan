@@ -11,6 +11,7 @@ from discord import ui
 
 from . import i18n
 from .i18n import LANGUAGES
+from .roblox import group_url, user_url
 from .utils import expires_text, parse_color, ts
 
 COLOR_OK = 0x57F287
@@ -186,6 +187,9 @@ def ticket_view(ticket: dict, ttype: dict | None, owner: discord.abc.User | None
               f"**{tr('priority')}** {p_emoji} {tr('prio_' + prio)}")
     if len(settings["languages"]) > 1:
         status += f"\n**{tr('language')}** {i18n.label(lang)}"
+    roblox = ticket.get("roblox") or {}
+    if roblox.get("status"):
+        status += "\n" + roblox_line(roblox, settings, lang)
     container.add_item(ui.TextDisplay(status))
 
     row = ui.ActionRow()
@@ -196,6 +200,8 @@ def ticket_view(ticket: dict, ttype: dict | None, owner: discord.abc.User | None
     row.add_item(_button("close", tid, tr("btn_close"), discord.ButtonStyle.danger, "🔒"))
     if settings.get("allow_member_closerequest", True):
         row.add_item(_button("creq", tid, tr("btn_close_request"), discord.ButtonStyle.secondary, "📨"))
+    if roblox.get("status"):
+        row.add_item(_button("rblx", tid, tr("btn_roblox"), discord.ButtonStyle.secondary, "🔄"))
     container.add_item(row)
     container.add_item(ui.TextDisplay(f"-# {tr('ticket_footer')}"))
 
@@ -219,6 +225,19 @@ def close_request_view(ticket: dict, requester: discord.abc.User, text: str, set
         accent_colour=COLOR_WARN,
     )
     return _view(container)
+
+
+def roblox_line(result: dict, settings: dict, lang: Optional[str]) -> str:
+    """One line describing a Roblox group check (see core/roblox.py), in `lang`."""
+    status = result.get("status")
+    typed = discord.utils.escape_markdown(discord.utils.escape_mentions(str(result.get("name") or "?")))
+    name = f"[{typed}]({user_url(result['user_id'])})" if result.get("user_id") else typed
+    group = result.get("group_name") or "Roblox"
+    if result.get("group_id"):
+        group = f"[{discord.utils.escape_markdown(group)}]({group_url(result['group_id'])})"
+    key = {"member": "roblox_member", "not_member": "roblox_not_member", "not_found": "roblox_not_found"}.get(
+        status, "roblox_error")
+    return i18n.t(settings, lang, key, name=name, group=group, role=result.get("role") or "—")
 
 
 def archived_view(ticket: dict, closer_id: int | None, reason: str | None) -> ui.LayoutView:

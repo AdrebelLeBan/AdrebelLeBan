@@ -41,6 +41,7 @@ class TicketButton(ui.DynamicItem[ui.Button], template=r"tkb:(?P<action>[a-z]+):
             "delok": service.button_delete_confirm,
             "transcript": service.button_transcript,
             "rate": service.button_rate,
+            "rblx": service.button_roblox,
         }.get(self.action)
         if handler is None:
             await interaction.response.send_message(view=layouts.error("Action inconnue."), ephemeral=True)

@@ -352,6 +352,7 @@ async def settings_save(request, guild):
         "staff_role_ids": form_ids(data, "staff_role_ids"),
         "admin_role_ids": form_ids(data, "admin_role_ids"),
         "archive_category_ids": form_ids(data, "archive_category_ids"),
+        "roblox_group_id": form_id(data, "roblox_group_id") or None,
         "log_channel_id": form_id(data, "log_channel_id", guild),
         "transcript_channel_id": form_id(data, "transcript_channel_id", guild),
         "max_open_tickets": form_int(data, "max_open_tickets", 1, 0, 50),

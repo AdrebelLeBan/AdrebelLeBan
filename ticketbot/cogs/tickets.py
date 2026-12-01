@@ -217,6 +217,23 @@ class Tickets(commands.Cog):
         else:
             await self.s.reply(interaction, layouts.error("Ce salon n'est pas un ticket."))
 
+    @app_commands.command(name="roblox", description="Vérifier si un pseudo Roblox est dans le groupe du serveur")
+    @app_commands.describe(pseudo="Nom d'utilisateur Roblox (pas le nom affiché)")
+    @app_commands.guild_only()
+    async def roblox(self, interaction: discord.Interaction, pseudo: app_commands.Range[str, 3, 20]):
+        settings = await self.bot.db.get_settings(interaction.guild_id)
+        types = await self.bot.db.get_types(interaction.guild_id)
+        if not is_any_staff(interaction.user, settings, types, self.s.owners()):
+            raise TicketError("Réservé au staff.")
+        group_id = settings.get("roblox_group_id")
+        if not group_id:
+            raise TicketError("Aucun groupe Roblox n'est configuré (dashboard › Paramètres › Groupe Roblox).")
+        await interaction.response.defer(ephemeral=True)
+        result = await self.bot.roblox.check(pseudo, int(group_id))
+        color = {"member": layouts.COLOR_OK, "not_member": layouts.COLOR_ERR}.get(result["status"], layouts.COLOR_WARN)
+        await self.s.reply(interaction, layouts.card(
+            "🧱 Roblox", [layouts.roblox_line(result, settings, settings["staff_language"])], color))
+
     # ------------------------------------------------------------ tags (réponses prédéfinies)
 
     @app_commands.command(name="tag", description="Envoyer une réponse prédéfinie")

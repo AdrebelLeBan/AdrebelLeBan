@@ -11,6 +11,9 @@
   <dt>Claim</dt><dd>{{ user_name(t.claimed_by) }}</dd>
   <dt>Langue</dt><dd>{{ lang_label(t.language) if t.language else '—' }}</dd>
   <dt>Priorité</dt><dd>{{ priorities[t.priority][0] }} {{ priorities[t.priority][1] }}</dd>
+  {% if t.roblox and t.roblox.status %}<dt>Roblox</dt><dd>{{ t.roblox.name }} —
+    {{ {'member': '✅ dans le groupe' ~ (' (' ~ t.roblox.role ~ ')' if t.roblox.role else ''), 'not_member': '❌ pas dans le groupe', 'not_found': '⚠️ pseudo introuvable', 'error': '⚠️ vérification indisponible'}.get(t.roblox.status) }}
+    {% if t.roblox.user_id %}· <a href="https://www.roblox.com/users/{{ t.roblox.user_id }}/profile" target="_blank" rel="noopener">profil</a>{% endif %}</dd>{% endif %}
   <dt>Salon</dt><dd>{{ channel_name(t.channel_id) }}</dd>
   <dt>Ouvert le</dt><dd>{{ fmt_ts(t.created_at) }}</dd>
   <dt>1re réponse</dt><dd>{{ human_duration(t.first_response_at - t.created_at) if t.first_response_at else '—' }}</dd>

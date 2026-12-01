@@ -78,6 +78,12 @@
     {{ toggle("dm_on_blacklist", s.dm_on_blacklist, "Prévenir en MP lors d'une blacklist / levée") }}
   </div>
 </div>
+<div class="card"><h3>🧱 Groupe Roblox</h3>
+  <small class="muted">Quand un ticket contient une question dont le libellé mentionne « Roblox » (ex. <b>Pseudo Roblox</b>), le bot vérifie auprès de Roblox si ce pseudo est dans ton groupe et l'affiche dans le ticket (avec un bouton « Revérifier »). Le pseudo est celui que le membre a saisi : il n'est pas prouvé que ce compte lui appartient. Le staff peut aussi vérifier un pseudo avec <code>/roblox</code>.</small>
+  <div class="field" style="margin-top:10px"><label>ID du groupe Roblox</label>
+    <input name="roblox_group_id" inputmode="numeric" pattern="[0-9]*" value="{{ s.roblox_group_id or '' }}" placeholder="Ex : 12345678">
+    <small>Le nombre dans l'adresse de ton groupe : roblox.com/groups/<b>12345678</b>/nom. Laisse vide pour désactiver.</small></div>
+</div>
 <div class="card"><h3>⏱️ Automatisations</h3>
   <div class="grid three">
     <div class="field"><label>Inactivité avant avertissement (h)</label><input type="number" step="0.5" min="0" name="inactivity_hours" value="{{ s.inactivity_hours }}"><small>0 = désactivé</small></div>

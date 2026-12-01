@@ -10,6 +10,7 @@ from . import layouts, presence, presets
 from .config import config
 from .database import Database
 from .interactions import PanelSelect, TicketButton
+from .roblox import RobloxClient
 from .service import TicketError, TicketService
 from .translation import TranslationService
 from .utils import is_staff
@@ -29,6 +30,7 @@ class TicketBot(commands.Bot):
         self.db = Database(config.DATABASE_PATH)
         self.tickets: TicketService | None = None
         self.translations: TranslationService | None = None
+        self.roblox = RobloxClient()
         self.web_runner = None
         self._preset_checked = False
 
@@ -90,6 +92,7 @@ class TicketBot(commands.Bot):
             await self.web_runner.cleanup()
         if self.translations:
             await self.translations.close()
+        await self.roblox.close()
         await self.db.close()
         await super().close()
 
