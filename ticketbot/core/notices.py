@@ -121,6 +121,9 @@ async def build_plan(bot: "TicketBot", guild: discord.Guild, user_id: int | None
             if member is None:
                 plan.skip("le membre a quitté le serveur")
                 continue
+            if not channel.permissions_for(member).view_channel:   # a closed ticket: no access, no notification
+                plan.skip("le membre ne voit plus le salon (ticket fermé)")
+                continue
             if user_id and member.id != user_id:
                 continue
             plan.targets.append((channel, member))
