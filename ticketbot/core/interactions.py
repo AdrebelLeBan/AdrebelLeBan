@@ -1,6 +1,7 @@
 """Persistent component handlers (survive bot restarts thanks to DynamicItem)."""
 from __future__ import annotations
 
+import os
 import re
 from typing import TYPE_CHECKING
 
@@ -99,28 +100,52 @@ class PanelSelect(ui.DynamicItem[ui.Select], template=r"tks:(?P<kind>open|lang):
 # ------------------------------------------------------------------ modals
 
 class QuestionsModal(ui.Modal):
-    """Questions asked before the ticket channel is created (configured per ticket type, translated)."""
+    """Questions asked before the ticket channel is created (configured per ticket type, translated).
+
+    A question is a short answer, a paragraph or a dropdown (Components V2 select inside a Label). The choices a
+    member sees are in his language; the answer that is stored is the original (default language) choice, so the
+    staff always reads the same wording."""
 
     def __init__(self, ttype: dict, settings: dict, lang: str):
         shown = i18n.localize_type(ttype, lang)
         title = i18n.t(settings, lang, "modal_ticket_title", type=shown["name"])
         super().__init__(title=title[:45], timeout=900)
         self.ttype, self.lang = ttype, lang
-        self.inputs: list[tuple[str, ui.TextInput]] = []
-        for i, q in enumerate(shown["questions"][:5]):
-            text_input = ui.TextInput(
-                custom_id=f"q{i}",
-                style=discord.TextStyle.paragraph if q.get("style") == "paragraph" else discord.TextStyle.short,
-                placeholder=(q.get("placeholder") or None) and q["placeholder"][:100],
-                required=bool(q.get("required", True)),
-                max_length=min(int(q.get("max_length") or 1000), 4000),
-            )
-            self.add_item(ui.Label(text=q["label"][:45], component=text_input))
-            self.inputs.append((q["label"], text_input))
+        self.fields: list[tuple[str, dict, ui.Item]] = []   # (label shown, original question, input)
+        # discord.py keeps a dropdown's selected values in a variable shared by every modal, indexed by custom_id:
+        # unique ids per modal instance keep two members who submit at the same time from seeing each other's choices
+        token = os.urandom(4).hex()
+        for i, (q, original) in enumerate(zip(shown["questions"][:5], ttype["questions"][:5])):
+            required = bool(q.get("required", True))
+            choices = [str(o)[:100] for o in (q.get("options") or [])][:25]
+            if q.get("style") == "select" and choices:
+                multiple = bool(q.get("multiple")) and len(choices) > 1
+                component = ui.Select(
+                    custom_id=f"q{i}-{token}", placeholder=(q.get("placeholder") or None) and q["placeholder"][:150],
+                    options=[discord.SelectOption(label=c, value=str(k)) for k, c in enumerate(choices)],
+                    min_values=1 if required else 0, max_values=len(choices) if multiple else 1, required=required)
+            else:
+                component = ui.TextInput(
+                    custom_id=f"q{i}-{token}",
+                    style=discord.TextStyle.paragraph if q.get("style") == "paragraph" else discord.TextStyle.short,
+                    placeholder=(q.get("placeholder") or None) and q["placeholder"][:100],
+                    required=required, max_length=min(int(q.get("max_length") or 1000), 4000))
+            self.add_item(ui.Label(text=q["label"][:45], component=component))
+            self.fields.append((q["label"], original, component))
+
+    def answers(self) -> list[dict]:
+        out = []
+        for label, original, field in self.fields:
+            if isinstance(field, ui.Select):
+                canonical = original.get("options") or []
+                picked = [canonical[int(v)] for v in field.values if str(v).isdigit() and int(v) < len(canonical)]
+                out.append({"question": label, "answer": ", ".join(picked)})
+            else:
+                out.append({"question": label, "answer": field.value.strip()})
+        return out
 
     async def on_submit(self, interaction: discord.Interaction["TicketBot"]) -> None:
-        answers = [{"question": label, "answer": field.value.strip()} for label, field in self.inputs]
-        await interaction.client.tickets.create_ticket(interaction, self.ttype, answers, self.lang)
+        await interaction.client.tickets.create_ticket(interaction, self.ttype, self.answers(), self.lang)
 
 
 class ReasonModal(ui.Modal):

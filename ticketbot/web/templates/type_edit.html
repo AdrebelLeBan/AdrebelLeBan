@@ -39,6 +39,7 @@
   {% for q in questions %}{% set i = loop.index0 %}
   <details class="qcard">
     <summary><span class="qnum">{{ i + 1 }}</span><span class="qtitle" data-empty="Question {{ i + 1 }} (vide : ignorée)">{{ q.label or ('Question ' ~ (i + 1) ~ ' (vide : ignorée)') }}</span>
+      {% if q.style == 'select' %}<span class="badge">liste · {{ (q.options or [])|length }}</span>{% endif %}
       {% if q.label %}<span class="badge {{ 'open' if q.required is not defined or q.required }}">{{ 'obligatoire' if q.required is not defined or q.required else 'facultative' }}</span>{% endif %}</summary>
     <div class="qbody">
       <div class="field"><label>Question</label><input name="q{{ i }}_label" maxlength="45" value="{{ q.label or '' }}" placeholder="Ex : Pseudo Roblox" data-qlabel>
@@ -46,8 +47,16 @@
       <div class="field"><label>Texte d'aide dans la case</label><input name="q{{ i }}_placeholder" maxlength="100" value="{{ q.placeholder or '' }}" placeholder="Ex : Ton pseudo exact sur Roblox">
         <small>Facultatif. Affiché en gris tant que le membre n'a rien écrit.</small></div>
       <div class="grid two">
-        <div class="field"><label>Type de réponse</label><select name="q{{ i }}_style"><option value="short">Réponse courte (une ligne)</option><option value="paragraph" {{ 'selected' if q.style == 'paragraph' }}>Paragraphe (plusieurs lignes)</option></select></div>
-        <div class="field"><label>Longueur maximale</label><input type="number" inputmode="numeric" name="q{{ i }}_max" min="1" max="4000" value="{{ q.max_length or 1000 }}"></div>
+        <div class="field"><label>Type de réponse</label><select name="q{{ i }}_style" data-qstyle>
+          <option value="short">Réponse courte (une ligne)</option>
+          <option value="paragraph" {{ 'selected' if q.style == 'paragraph' }}>Paragraphe (plusieurs lignes)</option>
+          <option value="select" {{ 'selected' if q.style == 'select' }}>Liste déroulante (choix)</option></select></div>
+        <div class="field q-text"><label>Longueur maximale</label><input type="number" inputmode="numeric" name="q{{ i }}_max" min="1" max="4000" value="{{ q.max_length or 1000 }}"></div>
+      </div>
+      <div class="q-choices">
+        <div class="field"><label>Choix de la liste</label><textarea name="q{{ i }}_options" rows="6" placeholder="Un choix par ligne&#10;Vêtement&#10;Accessoire&#10;Pack">{{ (q.options or [])|join('\n') }}</textarea>
+          <small>Un choix par ligne, 2 au minimum, 25 au maximum (100 caractères chacun). Le staff voit toujours le texte d'origine.</small></div>
+        <label class="toggle" style="margin-bottom:12px"><input type="checkbox" name="q{{ i }}_multiple" {{ 'checked' if q.multiple }}><span class="slider"></span><span><b>Plusieurs choix possibles</b></span></label>
       </div>
       <label class="toggle"><input type="checkbox" name="q{{ i }}_required" {{ 'checked' if q.required is not defined or q.required }}><span class="slider"></span><span><b>Réponse obligatoire</b></span></label>
     </div>
@@ -56,6 +65,16 @@
   </div>
 </div>
 <script>
+// choices only for a dropdown, maximum length only for a text answer
+function syncQuestionType(select) {
+  var body = select.closest('.qbody'), isList = select.value === 'select';
+  body.querySelector('.q-choices').hidden = !isList;
+  body.querySelector('.q-text').hidden = isList;
+}
+document.querySelectorAll('select[data-qstyle]').forEach(function (select) {
+  syncQuestionType(select);
+  select.addEventListener('change', function () { syncQuestionType(select); });
+});
 // the card title follows what is typed in the "Question" field
 document.querySelectorAll('input[data-qlabel]').forEach(function (input) {
   input.addEventListener('input', function () {
@@ -75,7 +94,9 @@ document.querySelectorAll('input[data-qlabel]').forEach(function (input) {
   {% for q in questions %}{% set i = loop.index0 %}{% set tq = (tr.questions or [])[i] if (tr.questions or [])|length > i else {} %}
   {% if q.label %}<div class="qtr"><b>{{ i + 1 }}. {{ q.label }}</b>
     <div class="field"><label>Question en {{ lang_label(code) }}</label><input name="tr_{{ code }}_q{{ i }}_label" maxlength="45" value="{{ tq.label or '' }}" placeholder="{{ q.label }}"></div>
-    <div class="field"><label>Texte d'aide en {{ lang_label(code) }}</label><input name="tr_{{ code }}_q{{ i }}_placeholder" maxlength="100" value="{{ tq.placeholder or '' }}" placeholder="{{ q.placeholder or '' }}"></div></div>
+    <div class="field"><label>Texte d'aide en {{ lang_label(code) }}</label><input name="tr_{{ code }}_q{{ i }}_placeholder" maxlength="100" value="{{ tq.placeholder or '' }}" placeholder="{{ q.placeholder or '' }}"></div>
+    {% if q.style == 'select' %}<div class="field"><label>Choix en {{ lang_label(code) }}</label><textarea name="tr_{{ code }}_q{{ i }}_options" rows="5" placeholder="{{ (q.options or [])|join('&#10;') }}">{{ (tq.options or [])|join('\n') }}</textarea>
+      <small>Un choix par ligne, <b>dans le même ordre</b> et avec le même nombre de lignes que l'original ({{ (q.options or [])|length }} choix).</small></div>{% endif %}</div>
   {% else %}<input type="hidden" name="tr_{{ code }}_q{{ i }}_label" value=""><input type="hidden" name="tr_{{ code }}_q{{ i }}_placeholder" value="">{% endif %}
   {% endfor %}
 </details>

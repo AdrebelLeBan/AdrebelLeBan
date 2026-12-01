@@ -64,6 +64,15 @@ python run.py
 
 > Ne mets jamais le token dans un fichier versionné : `.env` est ignoré par git, et l'archive fournie ne le contient pas. Les sauvegardes du panel conservent `data/` (base SQLite et transcriptions).
 
+## ❓ Questions des formulaires
+
+Chaque type de ticket peut poser jusqu'à **5 questions** (limite de Discord) avant l'ouverture, dans une fenêtre Components V2. Trois types de réponse, au choix dans le dashboard (*Types de tickets*) :
+
+- **Réponse courte** (une ligne) et **Paragraphe** (plusieurs lignes), avec une longueur maximale ;
+- **Liste déroulante** : le membre choisit dans une liste (2 à 25 choix de 100 caractères maximum, un par ligne), avec l'option **plusieurs choix possibles**.
+
+Les choix d'une liste se traduisent par langue (même nombre de lignes, même ordre) : le membre voit sa langue, mais le staff lit **toujours le texte d'origine** dans le ticket. Une liste qui a moins de 2 choix reste une réponse courte, et le dashboard le signale. Chaque formulaire reçoit des identifiants uniques, pour que deux membres qui valident en même temps ne mélangent jamais leurs choix.
+
 ## 🧱 Groupe Roblox
 
 Le bot vérifie si le membre est dans ton groupe Roblox, via les API publiques de Roblox (aucune clé nécessaire).

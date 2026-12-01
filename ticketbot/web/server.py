@@ -408,6 +408,20 @@ async def messages_save(request, guild):
     raise redirect(f"/g/{guild.id}/messages?lang={lang}", f"Textes {i18n.label(lang)} enregistrés ✔")
 
 
+def parse_options(text: str, warnings: list[str] | None = None, where: str = "") -> list[str]:
+    """Dropdown choices typed one per line: trimmed, no blanks, no duplicates, 100 characters, 25 at most."""
+    seen: list[str] = []
+    for line in (text or "").splitlines():
+        choice = line.strip()[:100]
+        if choice and choice not in seen:
+            seen.append(choice)
+    if len(seen) > 25:
+        if warnings is not None:
+            warnings.append(f"{where}: seuls les 25 premiers choix sont gardés (limite de Discord)")
+        seen = seen[:25]
+    return seen
+
+
 def form_translations(data, settings: dict, fields: tuple[str, ...], questions: int = 0,
                       slots: list[int] | None = None) -> dict:
     """tr_<lang>_<field> inputs -> {lang: {field: value, questions: [{label, placeholder}]}}.
@@ -422,9 +436,10 @@ def form_translations(data, settings: dict, fields: tuple[str, ...], questions: 
         entry = {k: v for k, v in entry.items() if v}
         if questions:
             qs = [{"label": form_str(data, f"tr_{code}_q{i}_label", 45),
-                   "placeholder": form_str(data, f"tr_{code}_q{i}_placeholder", 100)}
+                   "placeholder": form_str(data, f"tr_{code}_q{i}_placeholder", 100),
+                   "options": parse_options(data.get(f"tr_{code}_q{i}_options", ""))}
                   for i in (slots if slots is not None else range(questions))]
-            if any(q["label"] or q["placeholder"] for q in qs):
+            if any(q["label"] or q["placeholder"] or q["options"] for q in qs):
                 entry["questions"] = qs
         if entry:
             out[code] = entry
@@ -474,14 +489,21 @@ async def type_save(request, guild):
     name = form_str(data, "name", 80)
     if not name:
         raise redirect(f"/g/{guild.id}/types/{tid}", "Le nom est obligatoire.", error=True)
-    questions, kept_slots = [], []
+    questions, kept_slots, warnings = [], [], []
     for i in range(5):
         label = form_str(data, f"q{i}_label", 45)
         if label:
             kept_slots.append(i)
-            questions.append({
+            style = data.get(f"q{i}_style")
+            style = style if style in ("short", "paragraph", "select") else "short"
+            options = parse_options(data.get(f"q{i}_options", ""), warnings, f"question {i + 1}")
+            if style == "select" and len(options) < 2:
+                warnings.append(f"question {i + 1} : une liste déroulante a besoin d'au moins 2 choix, elle est restée en réponse courte")
+                style = "short"
+            extra = {"options": options, "multiple": data.get(f"q{i}_multiple") == "on"} if style == "select" else {}
+            questions.append({**extra,
                 "label": label, "placeholder": form_str(data, f"q{i}_placeholder", 100),
-                "style": "paragraph" if data.get(f"q{i}_style") == "paragraph" else "short",
+                "style": style,
                 "required": data.get(f"q{i}_required") == "on",
                 "max_length": form_int(data, f"q{i}_max", 1000, 1, 4000),
             })
@@ -497,9 +519,16 @@ async def type_save(request, guild):
         translations=form_translations(data, await bot.db.get_settings(guild.id),
                                        ("name", "description", "welcome_message"), questions=5, slots=kept_slots),
     )
-    for tr in values["translations"].values():
+    for code, tr in values["translations"].items():
         tr["name"] = tr.get("name", "")[:80]
         tr["description"] = tr.get("description", "")[:100]
+        for n, tq in enumerate(tr.get("questions", [])):
+            original = questions[n].get("options", []) if n < len(questions) else []
+            if tq.get("options") and len(tq["options"]) != len(original):
+                warnings.append(f"traduction {code.upper()}, question {n + 1} : {len(tq['options'])} choix traduits pour "
+                                f"{len(original)} choix d'origine, ils sont ignorés (même nombre de lignes, même ordre)")
+                tq["options"] = []
+    note = (" ⚠️ " + " ; ".join(warnings)) if warnings else ""
     if values["emoji"]:
         # validate emoji: unicode or <:name:id>
         try:
@@ -509,13 +538,13 @@ async def type_save(request, guild):
     if tid == "new":
         new_id = await bot.db.create_type(guild.id, **values)
         await bot.db.log(guild.id, "web_type_create", request["user"]["user_id"], None, name)
-        raise redirect(f"/g/{guild.id}/types/{new_id}", "Type créé ✔ — ajoute-le à un panel pour l'utiliser.")
+        raise redirect(f"/g/{guild.id}/types/{new_id}", "Type créé ✔ — ajoute-le à un panel pour l'utiliser." + note)
     ttype = await bot.db.get_type(int(tid))
     if not ttype or ttype["guild_id"] != guild.id:
         raise web.HTTPNotFound()
     await bot.db.update_type(int(tid), **values)
     await bot.tickets.refresh_panels(guild.id)
-    raise redirect(f"/g/{guild.id}/types/{tid}", "Type enregistré ✔ (panels mis à jour)")
+    raise redirect(f"/g/{guild.id}/types/{tid}", "Type enregistré ✔ (panels mis à jour)" + note)
 
 
 # =================================================================== panels

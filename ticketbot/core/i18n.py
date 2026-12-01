@@ -477,7 +477,11 @@ def localize_type(ttype: Optional[dict], lang: Optional[str]) -> Optional[dict]:
     for i, q in enumerate(ttype.get("questions") or []):
         tq = (tr.get("questions") or [])
         tq = tq[i] if i < len(tq) else {}
-        questions.append({**q, **{k: v for k, v in tq.items() if v and k in ("label", "placeholder")}})
+        merged = {**q, **{k: v for k, v in tq.items() if v and k in ("label", "placeholder")}}
+        options = tq.get("options")
+        if options and len(options) == len(q.get("options") or []):   # a dropdown's choices, same order
+            merged["options"] = list(options)
+        questions.append(merged)
     out["questions"] = questions
     return out
 

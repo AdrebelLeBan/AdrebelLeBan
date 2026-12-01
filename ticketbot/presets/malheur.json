@@ -91,10 +91,18 @@
         },
         {
           "label": "Type d'item",
-          "placeholder": "Vêtement, accessoire, pack, emote…",
-          "style": "short",
+          "placeholder": "Choisis le type d'item",
+          "style": "select",
           "required": true,
-          "max_length": 100
+          "max_length": 100,
+          "options": [
+            "Vêtement",
+            "Accessoire",
+            "Pack",
+            "Emote / animation",
+            "Autre"
+          ],
+          "multiple": false
         },
         {
           "label": "Ton idée / style",
@@ -130,7 +138,14 @@
             },
             {
               "label": "Item type",
-              "placeholder": "Clothing, accessory, pack, emote…"
+              "placeholder": "Choose the item type",
+              "options": [
+                "Clothing",
+                "Accessory",
+                "Pack",
+                "Emote / animation",
+                "Other"
+              ]
             },
             {
               "label": "Your idea / style",
@@ -166,10 +181,20 @@
         },
         {
           "label": "Poste visé",
-          "placeholder": "Modélisation 3D, textures, design, community…",
-          "style": "short",
+          "placeholder": "Un ou plusieurs postes",
+          "style": "select",
           "required": true,
-          "max_length": 100
+          "max_length": 100,
+          "options": [
+            "Modélisation 3D",
+            "Textures",
+            "Design / graphisme",
+            "Animation",
+            "Scripting",
+            "Community management",
+            "Autre"
+          ],
+          "multiple": true
         },
         {
           "label": "Ton expérience en UGC",
@@ -205,7 +230,16 @@
             },
             {
               "label": "Position",
-              "placeholder": "3D modeling, textures, design, community…"
+              "placeholder": "One or several positions",
+              "options": [
+                "3D modeling",
+                "Textures",
+                "Design / graphics",
+                "Animation",
+                "Scripting",
+                "Community management",
+                "Other"
+              ]
             },
             {
               "label": "Your UGC experience",
