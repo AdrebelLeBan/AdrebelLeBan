@@ -165,9 +165,28 @@ class TicketService:
     def _channel_name(self, template: str, ticket: dict, ttype: Optional[dict], owner) -> str:
         return slugify(fmt(template, number=f"{ticket['number']:04d}", type=(ttype or {}).get("name", "ticket"),
                            user=getattr(owner, "name", str(ticket["owner_id"])),
-                           priority=ticket.get("priority", "normal"),
+                           priority=layouts.PRIORITIES.get(ticket.get("priority") or "normal", layouts.PRIORITIES["normal"])[0],
+                           priority_name=ticket.get("priority", "normal"),
                            lang=i18n.LANGUAGES.get(ticket.get("language") or "", ("",))[0],   # the flag: 🇫🇷
                            lang_code=ticket.get("language") or ""))                            # the code: fr
+
+    async def rename_for_ticket(self, channel, guild: discord.Guild, ticket: dict, settings: dict) -> None:
+        """Rename the channel from the name template (priority emoji, type, language…). Discord allows only 2 renames per
+        10 minutes per channel: the rename runs in the background so a command never waits on that limit."""
+        ttype = await self.db.get_type(ticket["type_id"]) if ticket.get("type_id") else None
+        template = (ttype or {}).get("channel_name_template") or settings["channel_name_template"]
+        name = self._channel_name(template, ticket, ttype, guild.get_member(ticket["owner_id"]))
+        if name == channel.name:
+            return
+
+        async def job():
+            try:
+                await self._with_safe_name(channel.edit, name, reason="Mise à jour du nom du ticket")
+            except discord.HTTPException as exc:
+                log.warning("Renommage du salon %s impossible : %s", channel.id, exc.text or exc)
+        task = asyncio.create_task(job())
+        self.bot._background.add(task)
+        task.add_done_callback(self.bot._background.discard)
 
     @staticmethod
     async def _with_safe_name(call, name: str, **kwargs):

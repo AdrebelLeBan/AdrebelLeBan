@@ -117,10 +117,12 @@ class Tickets(commands.Cog):
             ticket = {**loaded[0], "priority": niveau.value}
             await self.bot.db.update_ticket(ticket["id"], priority=niveau.value)
             await self.s.refresh_control(interaction.guild, ticket)
+            await interaction.response.defer(ephemeral=True)   # the command stays invisible to the member
+            await self.s.rename_for_ticket(interaction.channel, interaction.guild, ticket, loaded[1])
             text = self.s.tr(loaded[1], ticket, "priority_set",
                              priority=f"{layouts.PRIORITIES[niveau.value][0]} "
                                       f"{self.s.tr(loaded[1], ticket, 'prio_' + niveau.value)}")
-            await self.s.reply(interaction, layouts.ok(text), ephemeral=False)
+            await self.s.reply(interaction, layouts.ok(text))
 
     @ticket.command(name="move", description="Déplacer le ticket vers un autre type/catégorie")
     @app_commands.describe(type="Nouveau type de ticket")
