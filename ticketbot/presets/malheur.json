@@ -537,15 +537,15 @@
     }
   ],
   "panel": {
-    "title": "🎫 Malheur Support",
-    "description": "Besoin d'aide, une commande UGC à passer ou envie de rejoindre l'équipe ? Ouvre un ticket, on s'en occupe ! 🇫🇷\n\n**Comment ça marche ?**\n- Choisis la catégorie qui correspond à ta demande avec les boutons ci-dessous.\n- Un salon privé est créé : seuls toi et le staff peuvent le voir.\n- Explique ta demande le plus précisément possible (captures d'écran et références bienvenues).\n- Une fois ton ticket traité, le staff le ferme et tu reçois la transcription en message privé.\n\n**À savoir**\n- N'ouvre pas de ticket pour rien : les abus (spam, tickets inutiles, fausses demandes) peuvent être sanctionnés par une interdiction d'ouvrir des tickets.\n- Garde tes messages privés ouverts pour recevoir la transcription.",
+    "title": ":fev_ticket: Malheur Support",
+    "description": "Besoin d'aide, une commande UGC à passer ou envie de rejoindre l'équipe ? Ouvre un ticket, on s'en occupe ! 🇫🇷\n\n:fev_help: **Comment ça marche ?**\n:fev_channel: Choisis la catégorie qui correspond à ta demande avec les boutons ci-dessous.\n:fev_shield: Un salon privé est créé : seuls toi et le staff peuvent le voir.\n:fev_edit: Explique ta demande le plus précisément possible (captures d'écran et références bienvenues).\n:fev_download: Une fois ton ticket traité, le staff le ferme et tu reçois la transcription en message privé.\n\n:fev_important: **À savoir**\n:fev_ban: N'ouvre pas de ticket pour rien : les abus (spam, tickets inutiles, fausses demandes) peuvent être sanctionnés par une interdiction d'ouvrir des tickets.\n:fev_bell: Garde tes messages privés ouverts pour recevoir la transcription.",
     "mode": "buttons",
     "placeholder": "Choisis le type de ticket…",
     "footer": "Malheur · Création UGC Roblox",
     "translations": {
       "en": {
-        "title": "🎫 Malheur Support",
-        "description": "Need help, want to place a UGC order or join the team? Open a ticket, we've got you! 🇫🇷\n\n**How does it work?**\n- Pick the category that matches your request with the buttons below.\n- A private channel is created: only you and the staff can see it.\n- Describe your request as precisely as you can (screenshots and references are welcome).\n- Once your ticket is handled, the staff closes it and you receive the transcript by direct message.\n\n**Good to know**\n- Don't open tickets for nothing: abuse (spam, useless tickets, fake requests) can result in a ban from opening tickets.\n- Keep your direct messages open so you can receive the transcript.",
+        "title": ":fev_ticket: Malheur Support",
+        "description": "Need help, want to place a UGC order or join the team? Open a ticket, we've got you! 🇫🇷\n\n:fev_help: **How does it work?**\n:fev_channel: Pick the category that matches your request with the buttons below.\n:fev_shield: A private channel is created: only you and the staff can see it.\n:fev_edit: Describe your request as precisely as you can (screenshots and references are welcome).\n:fev_download: Once your ticket is handled, the staff closes it and you receive the transcript by direct message.\n\n:fev_important: **Good to know**\n:fev_ban: Don't open tickets for nothing: abuse (spam, useless tickets, fake requests) can result in a ban from opening tickets.\n:fev_bell: Keep your direct messages open so you can receive the transcript.",
         "placeholder": "Choose a ticket type…",
         "footer": "Malheur · Roblox UGC creation"
       }
