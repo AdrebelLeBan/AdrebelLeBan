@@ -67,6 +67,8 @@ python run.py
 - **Compléter un type créé à la main** : un préréglage peut contenir des modèles (`fill_types`). Avec `fill="Nom du type"` dans `data/apply_preset.txt` (ex. `malheur fill="Support Bosseur"`), le bot remplit **seulement ce qui est vide** dans le type du même nom : message d'accueil, description, emoji, formulaire et traductions. Son nom, ses catégories Discord, ses rôles, sa couleur et son bouton ne sont jamais modifiés.
 - **Diagnostic** : un fichier `data/diagnose.txt` fait écrire au bot, au prochain démarrage, un résumé de la configuration (types, formulaires, catégories et rôles par nom, panels) dans la console. Aucune donnée de membre n'est lue.
 
+- **Prévenir les anciens tickets** (changement de bot) : `data/notify_old_tickets.txt` contenant `malheur dry` fait **simuler** l'opération (comptage, aucun message), `malheur send` l'exécute, avec `limit=N` pour tester sur N salons ou `user=<ID>` pour un seul membre. Pour chaque salon des catégories « ticket » (hors fermés / archives / logs), le bot retrouve le membre qui l'a ouvert (première mention de l'ancien bot, sinon le seul membre autorisé), le mentionne avec le message `notices.old_tickets` du préréglage (FR + EN), puis le mémorise : **un salon n'est jamais prévenu deux fois**. Les salons du nouveau système, ceux auxquels le bot n'a pas accès et les membres partis sont ignorés. Un message par seconde environ.
+
 ## ❓ Questions des formulaires
 
 Chaque type de ticket peut poser jusqu'à **5 questions** (limite de Discord) avant l'ouverture, dans une fenêtre Components V2. Trois types de réponse, au choix dans le dashboard (*Types de tickets*) :

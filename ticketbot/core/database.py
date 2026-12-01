@@ -128,6 +128,14 @@ CREATE TABLE IF NOT EXISTS web_sessions (
     expires_at  INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS notices (
+    channel_id  INTEGER NOT NULL,
+    kind        TEXT NOT NULL,
+    user_id     INTEGER NOT NULL,
+    sent_at     INTEGER NOT NULL,
+    PRIMARY KEY (channel_id, kind)
+);
+
 CREATE TABLE IF NOT EXISTS bot_config (
     key    TEXT PRIMARY KEY,
     value  TEXT NOT NULL
@@ -433,6 +441,17 @@ class Database:
             "AND (expires_at IS NULL OR expires_at > ?)", guild_id, now(),
         )
         return {**(row or {}), "staff": staff, "per_type": per_type, "per_language": per_language, "blacklisted": blacklisted["n"]}
+
+    # ---------- one-off notices sent in old channels (never sent twice to the same channel) ----------
+    async def notice_sent(self, channel_id: int, kind: str) -> bool:
+        return await self.fetchone("SELECT 1 AS x FROM notices WHERE channel_id = ? AND kind = ?", channel_id, kind) is not None
+
+    async def add_notice(self, channel_id: int, kind: str, user_id: int) -> None:
+        await self.execute("INSERT OR IGNORE INTO notices (channel_id, kind, user_id, sent_at) VALUES (?, ?, ?, ?)",
+                           channel_id, kind, user_id, now())
+
+    async def count_notices(self, kind: str) -> int:
+        return (await self.fetchone("SELECT COUNT(*) AS n FROM notices WHERE kind = ?", kind))["n"]
 
     # ---------- global bot configuration (not tied to a guild) ----------
     async def get_bot_config(self, key: str) -> dict:

@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 
 import discord
 from discord import app_commands
 from discord.ext import commands
 
-from . import diagnostics, layouts, presence, presets
+from . import diagnostics, layouts, notices, presence, presets
 from .config import config
 from .database import Database
 from .interactions import PanelSelect, TicketButton
@@ -33,6 +34,7 @@ class TicketBot(commands.Bot):
         self.roblox = RobloxClient()
         self.web_runner = None
         self._preset_checked = False
+        self._background: set[asyncio.Task] = set()
 
     async def setup_hook(self) -> None:
         await self.db.connect()
@@ -82,6 +84,9 @@ class TicketBot(commands.Bot):
             self._preset_checked = True
             await presets.apply_pending(self)
             await diagnostics.run_pending(self)
+            task = asyncio.create_task(notices.run_pending(self))   # long (one message per second): in the background
+            self._background.add(task)
+            task.add_done_callback(self._background.discard)
 
     async def apply_presence(self) -> None:
         """Set the bot's status / activity from the dashboard settings (« Statut du bot »)."""
@@ -91,6 +96,8 @@ class TicketBot(commands.Bot):
     async def close(self) -> None:
         if self.web_runner:
             await self.web_runner.cleanup()
+        for task in list(self._background):
+            task.cancel()
         if self.translations:
             await self.translations.close()
         await self.roblox.close()

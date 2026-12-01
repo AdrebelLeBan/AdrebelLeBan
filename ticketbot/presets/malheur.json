@@ -616,5 +616,11 @@
       "name": "cloture-en",
       "content": "✅ {user}, if you have no more questions we can close this ticket. Use `/closerequest` to request closing: a staff member will confirm."
     }
-  ]
+  ],
+  "notices": {
+    "old_tickets": {
+      "fr": "### 🎫 Nous avons changé de système de support\nBonjour ! **Malheur** passe sur un **nouveau système de tickets**, avec un formulaire adapté à chaque demande.\n\nCe ticket a été ouvert avec l'**ancien système**. Pour que ta demande soit bien prise en charge, merci de **rouvrir un ticket dès que possible** dans {panel} :\n1. **Choisis** la catégorie qui correspond à ta demande ;\n2. **Remplis** le court formulaire ;\n3. **Rappelle** ce que tu nous avais déjà écrit ici, ou joins tes images.\n\nMerci pour ta compréhension et ta patience 💙\n-# L'équipe Malheur",
+      "en": "### 🎫 We've moved to a new support system\nHi! **Malheur** has switched to a **new ticket system**, with a form tailored to each request.\n\nThis ticket was opened with the **old system**. To make sure your request is handled, please **reopen a ticket as soon as possible** in {panel}:\n1. **Pick** the category that matches your request;\n2. **Fill in** the short form;\n3. **Remind us** of what you already wrote here, or attach your images.\n\nThank you for your understanding and patience 💙\n-# The Malheur team"
+    }
+  }
 }
