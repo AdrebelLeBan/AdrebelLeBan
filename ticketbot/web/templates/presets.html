@@ -18,7 +18,7 @@ Il met à jour les types qui portent le même nom et le panel existant, sans rie
   <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="preset" value="{{ p.name }}">
     <div class="field"><label>Parties à appliquer</label><small>Décoche ce que tu as déjà personnalisé : il ne sera pas remplacé.</small>
       <div class="picker-list">{% for k, label in part_labels.items() %}<label class="chip"><input type="checkbox" name="parts" value="{{ k }}" checked>{{ label }}</label>{% endfor %}</div></div>
-    <button class="btn primary" onclick="return confirm('Appliquer ce préréglage ? Les textes des types portant le même nom et ceux du panel seront remplacés (rien n\'est supprimé).')">📦 Appliquer ce préréglage</button></form>
+    <button class="btn primary" data-confirm="Appliquer ce préréglage ? Les textes des types portant le même nom et ceux du panel seront remplacés (rien n'est supprimé).">📦 Appliquer ce préréglage</button></form>
 </div>
 {% else %}<p class="muted">Aucun préréglage disponible.</p>{% endfor %}
 {% endblock %}

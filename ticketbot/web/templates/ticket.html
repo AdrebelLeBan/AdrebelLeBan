@@ -34,7 +34,7 @@
   {% endif %}
   {% if level == 'admin' %}
     {% if t.status == 'closed' %}<button class="btn primary" name="action" value="reopen">🔓 Réouvrir</button>{% endif %}
-    {% if t.status != 'deleted' %}<button class="btn ghost" name="action" value="delete" onclick="return confirm('Supprimer définitivement le salon ?')">🗑️ Supprimer le salon</button>{% endif %}
+    {% if t.status != 'deleted' %}<button class="btn ghost" name="action" value="delete" data-confirm="Supprimer définitivement le salon ?">🗑️ Supprimer le salon</button>{% endif %}
   {% endif %}
 </form>
 <h4>Historique</h4>

@@ -408,8 +408,12 @@ async def messages_save(request, guild):
     raise redirect(f"/g/{guild.id}/messages?lang={lang}", f"Textes {i18n.label(lang)} enregistrés ✔")
 
 
-def form_translations(data, settings: dict, fields: tuple[str, ...], questions: int = 0) -> dict:
-    """tr_<lang>_<field> inputs -> {lang: {field: value, questions: [{label, placeholder}]}}"""
+def form_translations(data, settings: dict, fields: tuple[str, ...], questions: int = 0,
+                      slots: list[int] | None = None) -> dict:
+    """tr_<lang>_<field> inputs -> {lang: {field: value, questions: [{label, placeholder}]}}.
+
+    `slots` = the form slots of the questions that were kept, in order: the translated questions follow the
+    same compaction as the questions themselves (removing question 2 must not shift the other translations)."""
     out: dict = {}
     for code in settings["languages"]:
         if code == settings["default_language"]:
@@ -418,7 +422,8 @@ def form_translations(data, settings: dict, fields: tuple[str, ...], questions: 
         entry = {k: v for k, v in entry.items() if v}
         if questions:
             qs = [{"label": form_str(data, f"tr_{code}_q{i}_label", 45),
-                   "placeholder": form_str(data, f"tr_{code}_q{i}_placeholder", 100)} for i in range(questions)]
+                   "placeholder": form_str(data, f"tr_{code}_q{i}_placeholder", 100)}
+                  for i in (slots if slots is not None else range(questions))]
             if any(q["label"] or q["placeholder"] for q in qs):
                 entry["questions"] = qs
         if entry:
@@ -469,10 +474,11 @@ async def type_save(request, guild):
     name = form_str(data, "name", 80)
     if not name:
         raise redirect(f"/g/{guild.id}/types/{tid}", "Le nom est obligatoire.", error=True)
-    questions = []
+    questions, kept_slots = [], []
     for i in range(5):
         label = form_str(data, f"q{i}_label", 45)
         if label:
+            kept_slots.append(i)
             questions.append({
                 "label": label, "placeholder": form_str(data, f"q{i}_placeholder", 100),
                 "style": "paragraph" if data.get(f"q{i}_style") == "paragraph" else "short",
@@ -489,7 +495,7 @@ async def type_save(request, guild):
         color=form_color(data, "color"), enabled=int(data.get("enabled") == "on"),
         position=form_int(data, "position", 0, 0, 1000),
         translations=form_translations(data, await bot.db.get_settings(guild.id),
-                                       ("name", "description", "welcome_message"), questions=5),
+                                       ("name", "description", "welcome_message"), questions=5, slots=kept_slots),
     )
     for tr in values["translations"].values():
         tr["name"] = tr.get("name", "")[:80]

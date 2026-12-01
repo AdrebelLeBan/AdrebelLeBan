@@ -48,6 +48,28 @@
     <section class="content">{% block content %}{% endblock %}</section>
   </main>
 </div>
+<div id="confirm-toast" class="toast" hidden></div>
+<script>
+/* Confirmation intégrée à la page (les boîtes de dialogue du navigateur sont bloquées sur beaucoup de téléphones) :
+   1er appui = le bouton passe en « confirmer », 2e appui = l'action est envoyée. */
+(function () {
+  var toast = document.getElementById('confirm-toast'), timer = null, armed = null;
+  function disarm() {
+    if (armed) { armed.classList.remove('armed'); armed.textContent = armed.dataset.label; delete armed.dataset.armed; armed = null; }
+    toast.hidden = true; clearTimeout(timer);
+  }
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-confirm]');
+    if (!btn) { if (armed) disarm(); return; }
+    if (btn.dataset.armed === '1') return;
+    e.preventDefault(); disarm();
+    btn.dataset.label = btn.textContent; btn.dataset.armed = '1'; btn.classList.add('armed'); armed = btn;
+    btn.textContent = '⚠️ Toucher encore pour confirmer';
+    toast.textContent = btn.dataset.confirm; toast.hidden = false;
+    timer = setTimeout(disarm, 7000);
+  });
+})();
+</script>
 <script>document.querySelector('.sidebar nav a.active')?.scrollIntoView({inline:'center',block:'nearest'});</script>
 </body>
 </html>
