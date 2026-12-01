@@ -192,6 +192,7 @@ async def run_pending(bot: "TicketBot") -> None:
 
 # ====================================================================== private message to the members of a role
 
+AUTO_KEY = "role_dm_auto"
 DM_KIND = "bosseur_dm"
 DM_DELAY = 3.0            # seconds between two private messages: opening many DMs quickly is limited by Discord
 TOO_FAST = 40003          # Discord error « You are opening direct messages too fast »
@@ -324,8 +325,32 @@ async def run_pending_dm(bot: "TicketBot") -> None:
             raise ValueError("envoi refusé : " + " ; ".join(warnings))
         limit = int(opt["limit"]) if opt.get("limit", "").isdigit() else None
         user_id = int(opt["user"]) if opt.get("user", "").isdigit() else None
+        if mode == "send":   # "désormais" : memorise la consigne pour prévenir aussi les futurs membres du rôle
+            await bot.db.set_bot_config(AUTO_KEY, {"type": opt.get("type", ""), "role": opt.get("role", ""), "texts": texts})
         log.info("[notice] messages privés — démarrage (%s)", mode)
         for line in await run_dm(bot, guilds[0], texts, roles, type_name, mode == "send", limit, user_id, warnings):
             log.info("[notice] %s", line)
     except Exception as exc:  # noqa: BLE001 - never block the bot start
         log.error("Messages privés impossibles : %s", exc)
+
+
+async def on_role_gained(bot: "TicketBot", before: discord.Member, after: discord.Member) -> None:
+    """A member just received a role: if it is the one of the configured private message, warn them (once)."""
+    cfg = await bot.db.get_bot_config(AUTO_KEY)
+    if not cfg or after.bot:
+        return
+    gained = {r.id for r in after.roles} - {r.id for r in before.roles}
+    if not gained:
+        return
+    roles, type_name, warnings = await resolve_roles(bot, after.guild, cfg.get("type") or None, cfg.get("role") or None)
+    if not any(r.id in gained for r in roles) or any("AUCUN panel" in w for w in warnings):
+        return
+    if await bot.db.notice_sent(after.id, DM_KIND):
+        return
+    panel = next((p["channel_id"] for p in await bot.db.get_panels(after.guild.id) if p["channel_id"]), None)
+    try:
+        await after.send(view=dm_view(cfg["texts"], after, panel, type_name))
+        await bot.db.add_notice(after.id, DM_KIND, after.id)
+        log.info("[notice] nouveau membre du rôle prévenu : %s", after.id)
+    except discord.HTTPException as exc:   # closed private messages (Forbidden) or Discord limits
+        log.warning("Message privé impossible pour %s : %s", after.id, exc.text or exc)

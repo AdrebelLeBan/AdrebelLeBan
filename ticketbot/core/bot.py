@@ -132,6 +132,13 @@ class TicketBot(commands.Bot):
             ttype = await self.db.get_type(ticket["type_id"]) if ticket["type_id"] else None
             await self.translations.on_edit(after, ticket, ttype, settings)
 
+    async def on_member_update(self, before: discord.Member, after: discord.Member) -> None:
+        if before.roles != after.roles:
+            try:
+                await notices.on_role_gained(self, before, after)
+            except Exception:  # noqa: BLE001 - never break the event loop
+                log.exception("Message privé automatique impossible")
+
     async def on_guild_channel_delete(self, channel: discord.abc.GuildChannel) -> None:
         ticket = await self.db.get_ticket_by_channel(channel.id)
         if ticket and ticket["status"] != "deleted":
