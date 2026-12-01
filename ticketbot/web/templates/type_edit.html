@@ -34,10 +34,10 @@
   <textarea name="welcome_message" rows="4" placeholder="Vide = message global. Variables : {user} {type} {number} {guild}">{{ t.welcome_message or '' }}</textarea>
 </div>
 <div class="card"><h3>❓ Formulaire (questions posées avant l'ouverture, 5 maximum)</h3>
-  <small class="muted">Touche une question pour la modifier. Les réponses s'affichent dans le message d'accueil du ticket. <b>Une question sans texte est ignorée</b> : vide-la pour la supprimer. Discord limite le formulaire à 5 questions.</small>
+  <small class="muted">Touche une question pour la modifier. Les réponses s'affichent dans le message d'accueil du ticket. Pour en <b>supprimer</b> une, ouvre-la et touche <b>🗑️ Supprimer cette question</b> ; pour en <b>ajouter</b>, touche <b>➕ Ajouter une question</b>. Dans les deux cas, termine par <b>Enregistrer</b>. Discord limite le formulaire à 5 questions.</small>
   <div style="margin-top:12px">
   {% for q in questions %}{% set i = loop.index0 %}
-  <details class="qcard">
+  <details class="qcard"{{ '' if q.label else ' hidden' }}>
     <summary><span class="qnum">{{ i + 1 }}</span><span class="qtitle" data-empty="Question {{ i + 1 }} (vide : ignorée)">{{ q.label or ('Question ' ~ (i + 1) ~ ' (vide : ignorée)') }}</span>
       {% if q.style == 'select' %}<span class="badge">liste · {{ (q.options or [])|length }}</span>{% endif %}
       {% if q.label %}<span class="badge {{ 'open' if q.required is not defined or q.required }}">{{ 'obligatoire' if q.required is not defined or q.required else 'facultative' }}</span>{% endif %}</summary>
@@ -59,10 +59,13 @@
         <label class="toggle" style="margin-bottom:12px"><input type="checkbox" name="q{{ i }}_multiple" {{ 'checked' if q.multiple }}><span class="slider"></span><span><b>Plusieurs choix possibles</b></span></label>
       </div>
       <label class="toggle"><input type="checkbox" name="q{{ i }}_required" {{ 'checked' if q.required is not defined or q.required }}><span class="slider"></span><span><b>Réponse obligatoire</b></span></label>
+      <div style="margin-top:14px"><button type="button" class="btn danger sm" data-qdelete data-confirm="Supprimer cette question ? Elle disparaît du formulaire quand tu appuies sur Enregistrer.">🗑️ Supprimer cette question</button></div>
     </div>
   </details>
   {% endfor %}
   </div>
+  <div class="row-between" style="margin:6px 0 0"><button type="button" class="btn" id="qadd">➕ Ajouter une question</button><small id="qcount" class="muted"></small></div>
+  <div id="qnote" class="flash ok" hidden style="margin:12px 0 0"></div>
 </div>
 <script>
 // choices only for a dropdown, maximum length only for a text answer
@@ -75,6 +78,40 @@ document.querySelectorAll('select[data-qstyle]').forEach(function (select) {
   syncQuestionType(select);
   select.addEventListener('change', function () { syncQuestionType(select); });
 });
+// add / delete a question (the form keeps 5 slots; an empty slot is simply not sent to Discord)
+(function () {
+  var cards = Array.prototype.slice.call(document.querySelectorAll('.qcard')),
+      addButton = document.getElementById('qadd'), count = document.getElementById('qcount'), note = document.getElementById('qnote');
+  function shown() { return cards.filter(function (c) { return !c.hidden; }).length; }
+  function refresh() {
+    var n = shown();
+    count.textContent = n + ' / ' + cards.length + ' questions';
+    addButton.disabled = n >= cards.length;
+    addButton.textContent = n >= cards.length ? 'Maximum atteint (' + cards.length + ' questions)' : '➕ Ajouter une question';
+  }
+  function say(text) { note.textContent = text; note.hidden = false; }
+  addButton.addEventListener('click', function () {
+    var card = cards.find(function (c) { return c.hidden; });
+    if (!card) { return; }
+    card.hidden = false; card.open = true; refresh();
+    say('➕ Nouvelle question ajoutée : remplis-la puis appuie sur Enregistrer.');
+    card.scrollIntoView({ block: 'center' });
+    card.querySelector('input[data-qlabel]').focus();
+  });
+  cards.forEach(function (card) {
+    card.querySelector('[data-qdelete]').addEventListener('confirmed', function () {
+      card.querySelectorAll('input[type=text], input:not([type]), input[type=number], textarea').forEach(function (el) { el.value = ''; });
+      card.querySelector('input[name$="_max"]').value = 1000;
+      card.querySelector('select[data-qstyle]').value = 'short'; syncQuestionType(card.querySelector('select[data-qstyle]'));
+      card.querySelector('input[name$="_required"]').checked = true;
+      card.querySelector('input[name$="_multiple"]').checked = false;
+      card.querySelector('.qtitle').textContent = card.querySelector('.qtitle').dataset.empty;
+      card.open = false; card.hidden = true; refresh();
+      say('🗑️ Question supprimée. Appuie sur Enregistrer pour valider.');
+    });
+  });
+  refresh();
+})();
 // the card title follows what is typed in the "Question" field
 document.querySelectorAll('input[data-qlabel]').forEach(function (input) {
   input.addEventListener('input', function () {

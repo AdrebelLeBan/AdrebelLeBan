@@ -61,7 +61,9 @@
   document.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-confirm]');
     if (!btn) { if (armed) disarm(); return; }
-    if (btn.dataset.armed === '1') return;
+    if (btn.dataset.armed === '1') {   // second tap: tell the button (JS actions), then let a form button submit
+      btn.dispatchEvent(new CustomEvent('confirmed')); disarm(); return;
+    }
     e.preventDefault(); disarm();
     btn.dataset.label = btn.textContent; btn.dataset.armed = '1'; btn.classList.add('armed'); armed = btn;
     btn.textContent = '⚠️ Toucher encore pour confirmer';
