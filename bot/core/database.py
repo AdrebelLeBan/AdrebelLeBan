@@ -389,6 +389,17 @@ class AsyncDatabase:
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 UNIQUE(guild_id, channel_id, user_id)
             )""",
+            """CREATE TABLE IF NOT EXISTS log_channels (
+                guild_id INTEGER NOT NULL,
+                category TEXT NOT NULL,
+                channel_id INTEGER NOT NULL,
+                PRIMARY KEY (guild_id, category)
+            )""",
+            """CREATE TABLE IF NOT EXISTS log_ignored_channels (
+                guild_id INTEGER NOT NULL,
+                channel_id INTEGER NOT NULL,
+                PRIMARY KEY (guild_id, channel_id)
+            )""",
         ]
         for table in tables:
             await self._conn.execute(table)

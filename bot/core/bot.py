@@ -6,6 +6,7 @@ import os
 from typing import Optional
 from config import config
 from bot.core.database import AsyncDatabase
+from bot.core.emojis import EmojiManager
 from bot.core.i18n import I18n
 from bot.core.permissions import PermissionSystem
 
@@ -41,9 +42,11 @@ class AkaBot(commands.Bot):
             command_prefix=self._get_prefix,
             intents=intents,
             help_command=None,
+            max_messages=10000,  # cache plus large : logs de suppression/édition
         )
         self.db: AsyncDatabase = AsyncDatabase()
         self.i18n: I18n = I18n()
+        self.fev: EmojiManager = EmojiManager()
         self.permissions: PermissionSystem = None  # Initialized after db connect
 
     async def _get_prefix(self, bot, message: discord.Message):
@@ -56,6 +59,7 @@ class AkaBot(commands.Bot):
     async def setup_hook(self):
         await self.db.connect()
         self.permissions = PermissionSystem(self.db)
+        await self.fev.sync(self)
         os.makedirs("data", exist_ok=True)
         for cog in COGS:
             try:

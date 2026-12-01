@@ -62,8 +62,12 @@ HELP_PAGES = {
     "📋 Logs": {
         "color": 0x1ABC9C,
         "commands": [
-            ("`logs set`", "Définir le salon de logs"),
-            ("`logs disable`", "Désactiver les logs"),
+            ("`logs setup`", "Créer la catégorie + tous les salons de logs"),
+            ("`logs set`", "Définir le salon d'une catégorie de logs"),
+            ("`logs disable`", "Désactiver une catégorie de logs"),
+            ("`logs status`", "Voir la configuration des logs"),
+            ("`logs ignore`", "Ignorer / ré-écouter un salon"),
+            ("`logs default`", "Salon des sanctions de modération"),
             ("`internallogs set`", "Salon de logs internes"),
             ("`automod status`", "Voir l'AutoMod Discord"),
             ("`automod enable`", "Activer l'AutoMod"),

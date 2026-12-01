@@ -8,7 +8,7 @@ A comprehensive, production-ready Discord bot built with discord.py 2.x.
 - **Anti-Raid**: 20+ modules including mass-join detection, account age filter, lockdown mode
 - **Anti-Spam**: Configurable spam detection for duplicates, fast messages, mentions, emojis, caps, links, etc.
 - **Auto-Mod**: Discord AutoMod integration
-- **Logging**: Public + internal logs
+- **Logging**: Logs complets par salon (`/logs setup`) : messages supprimés/modifiés, vocal, arrivées/départs, rôles, salons, serveur, bans, divers. Emojis custom [fev](https://emoji.gg/user/488465748474331148) téléversés comme emojis d'application. Les logs de modération auto (spam, insultes, liens) sont exclus.
 - **Tickets**: Full ticket system with panels, transcripts, multi-panel support
 - **Custom Commands**: Builder with message/embed/role/reaction support
 - **Invite Filter**: Profile/status/nickname/clan filtering
