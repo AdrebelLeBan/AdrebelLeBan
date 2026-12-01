@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+import shlex
 from typing import TYPE_CHECKING
 
 import discord
@@ -34,11 +35,15 @@ async def run_pending(bot: "TicketBot") -> None:
         return
     try:
         with open(path, encoding="utf-8") as f:
-            apply = "apply" in f.read().split()
+            tokens = shlex.split(f.read())
+        apply = "apply" in tokens
+        opt = {t.split("=", 1)[0]: t.split("=", 1)[1] for t in tokens if "=" in t}   # from="@appliques" to="Adrebel"
         os.replace(path, path + ".done")
         info = await bot.http.request(Route("GET", "/applications/@me"))
         old = info.get("description") or ""
         new = await fix_text(bot, old)
+        if opt.get("from"):
+            new = new.replace(opt["from"], opt.get("to", ""))
         if new == old:
             log.info("[bio] rien à corriger (aucune mention d'utilisateur dans la bio)")
             return
