@@ -33,17 +33,37 @@
 <div class="card"><h3>💬 Message d'accueil</h3>
   <textarea name="welcome_message" rows="4" placeholder="Vide = message global. Variables : {user} {type} {number} {guild}">{{ t.welcome_message or '' }}</textarea>
 </div>
-<div class="card"><h3>❓ Questions (formulaire avant ouverture, 5 max)</h3>
-  <small class="muted">Les réponses s'affichent dans le message d'accueil du ticket. Laisse le libellé vide pour ignorer une ligne.</small>
-  <table class="q"><tr><th>Question</th><th>Placeholder</th><th>Type</th><th>Max</th><th>Requis</th></tr>
+<div class="card"><h3>❓ Formulaire (questions posées avant l'ouverture, 5 maximum)</h3>
+  <small class="muted">Touche une question pour la modifier. Les réponses s'affichent dans le message d'accueil du ticket. <b>Une question sans texte est ignorée</b> : vide-la pour la supprimer. Discord limite le formulaire à 5 questions.</small>
+  <div style="margin-top:12px">
   {% for q in questions %}{% set i = loop.index0 %}
-  <tr><td><input name="q{{ i }}_label" maxlength="45" value="{{ q.label or '' }}"></td>
-      <td><input name="q{{ i }}_placeholder" maxlength="100" value="{{ q.placeholder or '' }}"></td>
-      <td><select name="q{{ i }}_style"><option value="short">Court</option><option value="paragraph" {{ 'selected' if q.style == 'paragraph' }}>Paragraphe</option></select></td>
-      <td><input type="number" name="q{{ i }}_max" min="1" max="4000" value="{{ q.max_length or 1000 }}"></td>
-      <td><input type="checkbox" name="q{{ i }}_required" {{ 'checked' if q.required is not defined or q.required }}></td></tr>
-  {% endfor %}</table>
+  <details class="qcard">
+    <summary><span class="qnum">{{ i + 1 }}</span><span class="qtitle" data-empty="Question {{ i + 1 }} (vide : ignorée)">{{ q.label or ('Question ' ~ (i + 1) ~ ' (vide : ignorée)') }}</span>
+      {% if q.label %}<span class="badge {{ 'open' if q.required is not defined or q.required }}">{{ 'obligatoire' if q.required is not defined or q.required else 'facultative' }}</span>{% endif %}</summary>
+    <div class="qbody">
+      <div class="field"><label>Question</label><input name="q{{ i }}_label" maxlength="45" value="{{ q.label or '' }}" placeholder="Ex : Pseudo Roblox" data-qlabel>
+        <small>45 caractères maximum.</small></div>
+      <div class="field"><label>Texte d'aide dans la case</label><input name="q{{ i }}_placeholder" maxlength="100" value="{{ q.placeholder or '' }}" placeholder="Ex : Ton pseudo exact sur Roblox">
+        <small>Facultatif. Affiché en gris tant que le membre n'a rien écrit.</small></div>
+      <div class="grid two">
+        <div class="field"><label>Type de réponse</label><select name="q{{ i }}_style"><option value="short">Réponse courte (une ligne)</option><option value="paragraph" {{ 'selected' if q.style == 'paragraph' }}>Paragraphe (plusieurs lignes)</option></select></div>
+        <div class="field"><label>Longueur maximale</label><input type="number" inputmode="numeric" name="q{{ i }}_max" min="1" max="4000" value="{{ q.max_length or 1000 }}"></div>
+      </div>
+      <label class="toggle"><input type="checkbox" name="q{{ i }}_required" {{ 'checked' if q.required is not defined or q.required }}><span class="slider"></span><span><b>Réponse obligatoire</b></span></label>
+    </div>
+  </details>
+  {% endfor %}
+  </div>
 </div>
+<script>
+// the card title follows what is typed in the "Question" field
+document.querySelectorAll('input[data-qlabel]').forEach(function (input) {
+  input.addEventListener('input', function () {
+    var title = input.closest('details').querySelector('.qtitle');
+    title.textContent = input.value.trim() || title.dataset.empty;
+  });
+});
+</script>
 {% for code in other_langs %}{% set tr = t.translations.get(code, {}) %}
 <details class="card" {{ 'open' if tr }}><summary><b>🌐 Traduction {{ lang_label(code) }}</b> <small class="muted" style="display:inline">— vide = texte par défaut</small></summary>
   <div class="grid two" style="margin-top:12px">
@@ -51,11 +71,13 @@
     <div class="field"><label>Description</label><input name="tr_{{ code }}_description" maxlength="100" value="{{ tr.description or '' }}" placeholder="{{ t.description or '' }}"></div>
   </div>
   <div class="field"><label>Message d'accueil</label><textarea name="tr_{{ code }}_welcome_message" rows="3" placeholder="Vide = message d'accueil {{ lang_label(code) }} des Messages">{{ tr.welcome_message or '' }}</textarea></div>
-  <table class="q"><tr><th>Question traduite</th><th>Placeholder traduit</th></tr>
+  <h4>Questions traduites</h4>
   {% for q in questions %}{% set i = loop.index0 %}{% set tq = (tr.questions or [])[i] if (tr.questions or [])|length > i else {} %}
-    <tr><td><input name="tr_{{ code }}_q{{ i }}_label" maxlength="45" value="{{ tq.label or '' }}" placeholder="{{ q.label or '—' }}"></td>
-        <td><input name="tr_{{ code }}_q{{ i }}_placeholder" maxlength="100" value="{{ tq.placeholder or '' }}" placeholder="{{ q.placeholder or '' }}"></td></tr>
-  {% endfor %}</table>
+  {% if q.label %}<div class="qtr"><b>{{ i + 1 }}. {{ q.label }}</b>
+    <div class="field"><label>Question en {{ lang_label(code) }}</label><input name="tr_{{ code }}_q{{ i }}_label" maxlength="45" value="{{ tq.label or '' }}" placeholder="{{ q.label }}"></div>
+    <div class="field"><label>Texte d'aide en {{ lang_label(code) }}</label><input name="tr_{{ code }}_q{{ i }}_placeholder" maxlength="100" value="{{ tq.placeholder or '' }}" placeholder="{{ q.placeholder or '' }}"></div></div>
+  {% else %}<input type="hidden" name="tr_{{ code }}_q{{ i }}_label" value=""><input type="hidden" name="tr_{{ code }}_q{{ i }}_placeholder" value="">{% endif %}
+  {% endfor %}
 </details>
 {% endfor %}
 <div class="sticky-actions">

@@ -86,3 +86,12 @@ table{display:block;overflow-x:auto}
 .sticky-actions{flex-wrap:wrap}
 }
 details.card summary{cursor:pointer;list-style:revert}details.card[open] summary{margin-bottom:4px}
+
+/* questions du formulaire : une carte par question (lisible sur téléphone) */
+.qcard{border:1px solid var(--border);border-radius:10px;background:var(--panel2);margin-bottom:10px}
+.qcard summary{display:flex;gap:10px;align-items:center;padding:12px 14px;cursor:pointer;font-weight:600;list-style:none}
+.qcard summary::-webkit-details-marker{display:none}
+.qcard summary::after{content:"▾";margin-left:auto;color:var(--muted)}.qcard[open] summary::after{content:"▴"}
+.qnum{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px}
+.qtitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qbody{padding:0 14px 14px}.qtr{border-top:1px solid var(--border);padding-top:10px;margin-top:10px}
