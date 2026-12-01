@@ -58,9 +58,6 @@ async def describe(bot: "TicketBot", guild: discord.Guild) -> list[str]:
                                                          f"accueil: {'oui' if v.get('welcome_message') else 'non'}, "
                                                          f"questions: {len(v.get('questions') or [])})"
                                                          for code, v in tr.items()) or "aucune"))
-    tags = await db.get_tags(guild.id)
-    lines.append(f"Tags : {len(tags)}")
-    lines += [f"    /{t['name']} : {_short(t['content'], 150)}" for t in tags]
     for p in await db.get_panels(guild.id):
         lines.append(f"Panel #{p['id']} « {p['title']} » — types {p['type_ids']} — "
                      f"{'publié' if p['message_id'] else 'non publié'} dans {_names(guild, [p['channel_id']] if p['channel_id'] else [], 'channel')}")

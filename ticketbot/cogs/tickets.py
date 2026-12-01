@@ -9,7 +9,7 @@ from discord.ext import commands
 from core import i18n, layouts
 from core.bot import TicketBot
 from core.service import PO, BOT_PERMS, TicketError
-from core.utils import fmt, human_duration, is_any_staff, is_staff, ts
+from core.utils import human_duration, is_any_staff, is_staff, ts
 
 PRIORITY_CHOICES = [app_commands.Choice(name=f"{e} {n}", value=k) for k, (e, n) in layouts.PRIORITIES.items()]
 
@@ -237,29 +237,6 @@ class Tickets(commands.Cog):
         color = {"member": layouts.COLOR_OK, "not_member": layouts.COLOR_ERR}.get(result["status"], layouts.COLOR_WARN)
         await self.s.reply(interaction, layouts.card(
             "🧱 Roblox", [layouts.roblox_line(result, settings, settings["staff_language"])], color))
-
-    # ------------------------------------------------------------ tags (réponses prédéfinies)
-
-    @app_commands.command(name="tag", description="Envoyer une réponse prédéfinie")
-    @app_commands.guild_only()
-    async def tag(self, interaction: discord.Interaction, nom: str):
-        settings = await self.bot.db.get_settings(interaction.guild_id)
-        types = await self.bot.db.get_types(interaction.guild_id)
-        if not is_any_staff(interaction.user, settings, types, self.s.owners()):
-            raise TicketError("Réservé au staff.")
-        tag = await self.bot.db.get_tag(interaction.guild_id, nom)
-        if not tag:
-            raise TicketError("Tag introuvable.")
-        ticket = await self.bot.db.get_ticket_by_channel(interaction.channel_id)
-        content = fmt(tag["content"], user=f"<@{ticket['owner_id']}>" if ticket else "",
-                      staff=interaction.user.mention, guild=interaction.guild.name)
-        await interaction.response.send_message(view=layouts.notice(content))
-
-    @tag.autocomplete("nom")
-    async def tag_autocomplete(self, interaction: discord.Interaction, current: str):
-        tags = await self.bot.db.get_tags(interaction.guild_id)
-        return [app_commands.Choice(name=t["name"], value=t["name"])
-                for t in tags if current.lower() in t["name"].lower()][:25]
 
 
 async def setup(bot: TicketBot):

@@ -112,13 +112,6 @@ CREATE TABLE IF NOT EXISTS audit_log (
 );
 CREATE INDEX IF NOT EXISTS idx_audit_guild ON audit_log(guild_id, created_at);
 
-CREATE TABLE IF NOT EXISTS tags (
-    guild_id  INTEGER NOT NULL,
-    name      TEXT NOT NULL,
-    content   TEXT NOT NULL,
-    PRIMARY KEY (guild_id, name)
-);
-
 CREATE TABLE IF NOT EXISTS web_sessions (
     token       TEXT PRIMARY KEY,
     user_id     INTEGER NOT NULL,
@@ -190,6 +183,7 @@ class Database:
         self.conn = await aiosqlite.connect(self.path)
         self.conn.row_factory = aiosqlite.Row
         await self.conn.executescript(SCHEMA)
+        await self.conn.execute("DROP TABLE IF EXISTS tags")   # the tag system was removed
         for table, column, definition in MIGRATIONS:
             async with self.conn.execute(f"PRAGMA table_info({table})") as cur:
                 columns = {row[1] for row in await cur.fetchall()}
@@ -393,23 +387,6 @@ class Database:
         return await self.fetchall(
             "SELECT * FROM audit_log WHERE guild_id = ? ORDER BY id DESC LIMIT ?", guild_id, limit,
         )
-
-    # ---------- tags ----------
-    async def get_tags(self, guild_id: int) -> list[dict]:
-        return await self.fetchall("SELECT * FROM tags WHERE guild_id = ? ORDER BY name", guild_id)
-
-    async def get_tag(self, guild_id: int, name: str) -> Optional[dict]:
-        return await self.fetchone("SELECT * FROM tags WHERE guild_id = ? AND name = ?", guild_id, name)
-
-    async def set_tag(self, guild_id: int, name: str, content: str) -> None:
-        await self.execute(
-            "INSERT INTO tags (guild_id, name, content) VALUES (?, ?, ?) "
-            "ON CONFLICT(guild_id, name) DO UPDATE SET content = excluded.content",
-            guild_id, name, content,
-        )
-
-    async def delete_tag(self, guild_id: int, name: str) -> None:
-        await self.execute("DELETE FROM tags WHERE guild_id = ? AND name = ?", guild_id, name)
 
     # ---------- stats ----------
     async def stats(self, guild_id: int) -> dict:

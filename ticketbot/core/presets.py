@@ -1,4 +1,4 @@
-"""Bundled configuration presets: ticket types, panel, tags and settings filled in one go.
+"""Bundled configuration presets: ticket types, panel and settings filled in one go.
 
 A preset is a JSON file in `presets/`. Applying one is conservative by design:
   - nothing is ever deleted;
@@ -7,7 +7,7 @@ A preset is a JSON file in `presets/`. Applying one is conservative by design:
   - a ticket type with the same name as one of the preset is updated (not duplicated), and the existing panel
     is updated instead of creating a second one.
 It can be applied from the dashboard (Préréglages) or once at startup by dropping `data/apply_preset.txt`
-(content: the preset name, optionally followed by a guild id, parts: settings messages types panel tags,
+(content: the preset name, optionally followed by a guild id, parts: settings messages types panel,
 and/or fill="<type name>" to complete a hand-made type from the preset's `fill_types`).
 """
 from __future__ import annotations
@@ -64,7 +64,7 @@ def list_presets() -> list[dict]:
         if preset:
             meta = preset["meta"]
             out.append({"name": name, "title": meta.get("title", name), "description": meta.get("description", ""),
-                        "types": [t["name"] for t in preset.get("types", [])], "tags": len(preset.get("tags", [])),
+                        "types": [t["name"] for t in preset.get("types", [])],
                         "languages": (preset.get("settings") or {}).get("languages", [])})
     return out
 
@@ -101,12 +101,12 @@ def detect_categories(guild: discord.Guild) -> tuple[Optional[discord.CategoryCh
     return pick(tickets, "de tickets"), pick(archive, "d'archives"), notes
 
 
-ALL_PARTS = ("settings", "messages", "roblox", "types", "panel", "tags")
+ALL_PARTS = ("settings", "messages", "roblox", "types", "panel")
 
 
 async def apply_preset(bot: "TicketBot", guild: discord.Guild, preset: dict,
                        parts: Optional[set[str] | list[str]] = None) -> list[str]:
-    """Apply `preset` (or only some `parts` of it: settings, messages, types, panel, tags) to `guild`.
+    """Apply `preset` (or only some `parts` of it: settings, messages, types, panel) to `guild`.
     Returns a human readable report (French)."""
     parts = (set(parts) & set(ALL_PARTS)) if parts else set(ALL_PARTS)
     db = bot.db
@@ -196,13 +196,6 @@ async def apply_preset(bot: "TicketBot", guild: discord.Guild, preset: dict,
         else:
             pid = await db.create_panel(guild.id, type_ids=type_ids, **values)
             report.append(f"Panel #{pid} créé (à publier depuis le dashboard : Panels)")
-
-    # ---- tags
-    if "tags" in parts:
-        for tag in preset.get("tags", []):
-            await db.set_tag(guild.id, tag["name"], tag["content"])
-        if preset.get("tags"):
-            report.append(f"Tags : {len(preset['tags'])} ajoutés ou mis à jour")
 
     if parts & {"settings", "types", "panel"}:
         try:

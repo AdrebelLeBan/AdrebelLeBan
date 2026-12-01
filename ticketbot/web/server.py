@@ -767,7 +767,7 @@ async def blacklist_action(request, guild):
 # =================================================================== presets
 
 PART_LABELS = {"settings": "Réglages", "messages": "Messages", "types": "Types de tickets",
-               "panel": "Panel", "tags": "Réponses (tags)", "roblox": "Groupe Roblox"}
+               "panel": "Panel", "roblox": "Groupe Roblox"}
 
 
 @routes.get("/g/{gid}/presets")
@@ -823,32 +823,6 @@ async def bot_status_save(request):
     await bot.db.set_bot_config("presence", values)
     await bot.apply_presence()
     raise redirect("/bot", "Statut du bot mis à jour ✔")
-
-
-# =================================================================== tags & logs
-
-@routes.get("/g/{gid}/tags")
-@guild_page("admin")
-async def tags_page(request, guild):
-    return await render("tags.html", request, {"tags": await bot_of(request).db.get_tags(guild.id)})
-
-
-@routes.post("/g/{gid}/tags")
-@guild_page("admin")
-async def tags_save(request, guild):
-    db = bot_of(request).db
-    data = await request.post()
-    name = form_str(data, "name", 50).lower().replace(" ", "-")
-    if not name:
-        raise redirect(f"/g/{guild.id}/tags", "Nom requis.", error=True)
-    if data.get("action") == "delete":
-        await db.delete_tag(guild.id, name)
-    else:
-        content = form_str(data, "content", 3500)
-        if not content:
-            raise redirect(f"/g/{guild.id}/tags", "Contenu requis.", error=True)
-        await db.set_tag(guild.id, name, content)
-    raise redirect(f"/g/{guild.id}/tags", "Tags mis à jour ✔")
 
 
 @routes.get("/g/{gid}/logs")

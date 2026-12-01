@@ -23,7 +23,6 @@ Toute la configuration se fait depuis une **interface web** (connexion Discord O
 | **Automatisations** | Avertissement puis fermeture automatique en cas d'inactivité, suppression des archives après N jours (optionnelle), limite de tickets ouverts par membre |
 | **Satisfaction** | Note de 1 à 5 ⭐ demandée en MP après la fermeture, avec moyenne par membre du staff |
 | **Stats** | Temps de première réponse, temps de résolution, satisfaction, classement du staff, répartition par type (`/stats` et dashboard) |
-| **Tags** | Réponses prédéfinies `/tag nom` avec variables `{user}` `{staff}` `{guild}` |
 | **Messages** | **Tous** les textes du bot sont modifiables depuis le web, avec variables |
 | **Logs** | Salon de logs (Components V2) et journal d'audit consultable sur le web |
 
@@ -163,7 +162,7 @@ Ensuite, chaque serveur active et règle la traduction dans **Dashboard › Para
 | `/blacklist add <membre> <durée> <raison>` | Staff | Sanctionner (temporaire ou `perm`) |
 | `/blacklist remove <membre> <raison>` · `info` · `list` | Staff | Lever une sanction, voir l'historique ou la liste |
 | Clic droit → Applications → **Blacklist tickets** | Staff | Blacklist via un modal |
-| `/tag <nom>` · `/stats` | Staff | Réponse prédéfinie, statistiques |
+| `/stats` | Staff | Statistiques |
 | `/setup` · `/panel send` · `/dashboard` | Admin | Configuration express, publication d'un panel, lien vers le dashboard |
 
 ## 🗂️ Architecture
