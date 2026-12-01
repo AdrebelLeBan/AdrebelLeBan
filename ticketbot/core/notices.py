@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Optional
 import discord
 from discord import ui
 
+from . import emojis
 from .presets import _words, load_preset
 
 if TYPE_CHECKING:
@@ -80,11 +81,11 @@ def notice_view(texts: dict, user: discord.abc.User, panel_channel_id: Optional[
     panel_fr = f"<#{panel_channel_id}>" if panel_channel_id else "le salon des tickets"
     panel_en = f"<#{panel_channel_id}>" if panel_channel_id else "the tickets channel"
     view = ui.LayoutView(timeout=None)
-    view.add_item(ui.TextDisplay(user.mention))
+    view.add_item(emojis.text(user.mention))
     view.add_item(ui.Container(
-        ui.TextDisplay(texts["fr"].replace("{panel}", panel_fr)),
+        emojis.text(texts["fr"].replace("{panel}", panel_fr)),
         ui.Separator(spacing=discord.SeparatorSpacing.large),
-        ui.TextDisplay(texts["en"].replace("{panel}", panel_en)),
+        emojis.text(texts["en"].replace("{panel}", panel_en)),
         accent_colour=0x5865F2))
     return view
 
@@ -218,8 +219,8 @@ def dm_view(texts: dict, member: discord.Member, panel_channel_id: Optional[int]
     def fill(text: str, panel: str) -> str:
         return text.replace("{panel}", panel).replace("{type}", type_name).replace("{user}", member.mention)
     return ui.LayoutView(timeout=None).add_item(ui.Container(
-        ui.TextDisplay(fill(texts["fr"], panel_fr)), ui.Separator(spacing=discord.SeparatorSpacing.large),
-        ui.TextDisplay(fill(texts["en"], panel_en)), accent_colour=0xF59E0B))
+        emojis.text(fill(texts["fr"], panel_fr)), ui.Separator(spacing=discord.SeparatorSpacing.large),
+        emojis.text(fill(texts["en"], panel_en)), accent_colour=0xF59E0B))
 
 
 async def resolve_roles(bot: "TicketBot", guild: discord.Guild, type_name: str | None,
@@ -384,7 +385,7 @@ async def run_open(bot: "TicketBot", guild: discord.Guild, texts: dict, send: bo
     settings.update(inactivity_hours=60, inactivity_grace_hours=12)
     await bot.db.save_settings(guild.id, settings)
     lines.append("Règle activée : avertissement après 60 h sans message, fermeture 12 h plus tard (72 h).")
-    view_args = (ui.TextDisplay(texts["fr"]), ui.Separator(spacing=discord.SeparatorSpacing.large), ui.TextDisplay(texts["en"]))
+    view_args = (emojis.text(texts["fr"]), ui.Separator(spacing=discord.SeparatorSpacing.large), emojis.text(texts["en"]))
     sent = failed = 0
     for ch in targets:
         try:
@@ -466,9 +467,9 @@ async def run_old72(bot: "TicketBot", guild: discord.Guild, texts: dict, send: b
                                 .replace("{panel}", p))
         try:
             await ch.send(view=ui.LayoutView(timeout=None).add_item(ui.Container(
-                ui.TextDisplay(fill(texts["fr"], f"<#{panel}>" if panel else "le salon des tickets")),
+                emojis.text(fill(texts["fr"], f"<#{panel}>" if panel else "le salon des tickets")),
                 ui.Separator(spacing=discord.SeparatorSpacing.large),
-                ui.TextDisplay(fill(texts["en"], f"<#{panel}>" if panel else "the tickets channel")),
+                emojis.text(fill(texts["en"], f"<#{panel}>" if panel else "the tickets channel")),
                 accent_colour=0xF59E0B)),
                 allowed_mentions=discord.AllowedMentions(users=[member] if member else False))
             await bot.db.add_notice(ch.id, OLD72_KIND, uid)
@@ -505,8 +506,8 @@ async def archive_due(bot: "TicketBot") -> list[str]:
             if new_ids is not None:
                 settings = {**settings, "archive_category_ids": new_ids}
                 await bot.db.save_settings(guild.id, settings)
-            await ch.send(view=ui.LayoutView(timeout=None).add_item(ui.Container(ui.TextDisplay(
-                "### 🔒 Ticket fermé / Ticket closed\nFermeture automatique (ancien système) — 72 h écoulées. "
+            await ch.send(view=ui.LayoutView(timeout=None).add_item(ui.Container(emojis.text(
+                "### :fev_shield: Ticket fermé / Ticket closed\nFermeture automatique (ancien système) — 72 h écoulées. "
                 "Ouvre un nouveau ticket si besoin.\nAutomatic closing (old system) — 72 h elapsed. Open a new ticket if needed."),
                 accent_colour=0xEF4444)), allowed_mentions=discord.AllowedMentions.none())
             await ch.edit(category=category, overwrites=archive_ow, reason="Fermeture automatique (ancien système, 72 h)")

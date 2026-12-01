@@ -9,7 +9,7 @@ from typing import Iterable, Optional
 import discord
 from discord import ui
 
-from . import i18n
+from . import emojis, i18n
 from .i18n import LANGUAGES
 from .roblox import group_url, user_url
 from .utils import expires_text, parse_color, ts
@@ -48,10 +48,15 @@ def _view(*items: ui.Item) -> ui.LayoutView:
     return view
 
 
+def _text(content: str, **kw) -> ui.TextDisplay:
+    """TextDisplay where `:fev_ticket:`-style shortcuts become the bot's custom emojis."""
+    return ui.TextDisplay(emojis.render(content), **kw)
+
+
 def notice(text: str, color: int = COLOR_INFO, title: str | None = None) -> ui.LayoutView:
     """Simple one-container message (errors, confirmations…)."""
     body = f"### {title}\n{text}" if title else text
-    return _view(ui.Container(ui.TextDisplay(body[:3900]), accent_colour=color))
+    return _view(ui.Container(_text(body[:3900]), accent_colour=color))
 
 
 def ok(text: str, title: str | None = None) -> ui.LayoutView:
@@ -69,15 +74,15 @@ def card(title: str, lines: Iterable[str], color: int = COLOR_INFO, footer: str 
     container = ui.Container(accent_colour=color)
     header = f"### {title}"
     if thumbnail:
-        container.add_item(ui.Section(ui.TextDisplay(header), ui.TextDisplay(body or "​"),
+        container.add_item(ui.Section(_text(header), _text(body or "​"),
                                       accessory=ui.Thumbnail(thumbnail)))
     else:
-        container.add_item(ui.TextDisplay(f"{header}\n{body}"))
+        container.add_item(_text(f"{header}\n{body}"))
     if file_name:
         container.add_item(ui.File(f"attachment://{file_name}"))
     if footer:
         container.add_item(ui.Separator(visible=False, spacing=discord.SeparatorSpacing.small))
-        container.add_item(ui.TextDisplay(f"-# {footer}"))
+        container.add_item(_text(f"-# {footer}"))
     return _view(container)
 
 
@@ -105,9 +110,9 @@ def panel_view(panel: dict, types: list[dict], settings: dict, lang: Optional[st
     container = ui.Container(accent_colour=color)
     text = f"# {panel['title']}\n{panel['description']}"[:2200]
     if panel.get("thumbnail_url"):
-        container.add_item(ui.Section(ui.TextDisplay(text), accessory=ui.Thumbnail(panel["thumbnail_url"])))
+        container.add_item(ui.Section(_text(text), accessory=ui.Thumbnail(panel["thumbnail_url"])))
     else:
-        container.add_item(ui.TextDisplay(text))
+        container.add_item(_text(text))
 
     if panel.get("image_url"):
         container.add_item(ui.MediaGallery(discord.MediaGalleryItem(panel["image_url"])))
@@ -129,7 +134,7 @@ def panel_view(panel: dict, types: list[dict], settings: dict, lang: Optional[st
             described = [f"{t.get('emoji') or '•'} **{t['name']}** — {t['description']}"
                          for t in types if t.get("description")]
             if described:
-                container.add_item(ui.TextDisplay("\n".join(described)[:1500]))
+                container.add_item(_text("\n".join(described)[:1500]))
             for i in range(0, min(len(types), max_buttons), 5):
                 row = ui.ActionRow()
                 for t in types[i:i + 5]:
@@ -138,10 +143,10 @@ def panel_view(panel: dict, types: list[dict], settings: dict, lang: Optional[st
                                          emoji=t.get("emoji"), arg=lang_arg))
                 container.add_item(row)
     else:
-        container.add_item(ui.TextDisplay("-# Aucun type de ticket n'est configuré pour ce panel."))
+        container.add_item(_text("-# Aucun type de ticket n'est configuré pour ce panel."))
 
     if panel.get("footer"):
-        container.add_item(ui.TextDisplay(f"-# {panel['footer']}"))
+        container.add_item(_text(f"-# {panel['footer']}"))
     if selector:
         container.add_item(ui.Separator(visible=False))
         container.add_item(language_select(panel["id"], settings))
@@ -159,12 +164,12 @@ def ticket_view(ticket: dict, ttype: dict | None, owner: discord.abc.User | None
 
     ltype = i18n.localize_type(ttype, lang) or {}
     color = parse_color(ltype.get("color") or settings["accent_color"])
-    emoji = ltype.get("emoji") or "🎫"
+    emoji = ltype.get("emoji") or ":fev_ticket:"
     type_name = ltype.get("name", "Ticket")
     tid = ticket["id"]
 
     container = ui.Container(accent_colour=color)
-    header = ui.TextDisplay(f"## {emoji} Ticket #{ticket['number']:04d} — {type_name}\n{welcome}")
+    header = _text(f"## {emoji} Ticket #{ticket['number']:04d} — {type_name}\n{welcome}")
     if owner is not None:
         container.add_item(ui.Section(header, accessory=ui.Thumbnail(owner.display_avatar.url)))
     else:
@@ -176,7 +181,7 @@ def ticket_view(ticket: dict, ttype: dict | None, owner: discord.abc.User | None
         for qa in ticket["answers"]:
             answer = "\n".join(f"> {line}" for line in (qa.get("answer") or "—").splitlines()) or "> —"
             blocks.append(f"**{qa.get('question')}**\n{answer}")
-        container.add_item(ui.TextDisplay("\n".join(blocks)[:3000]))
+        container.add_item(_text("\n".join(blocks)[:3000]))
 
     container.add_item(ui.Separator())
     prio = ticket.get("priority") or "normal"
@@ -190,7 +195,7 @@ def ticket_view(ticket: dict, ttype: dict | None, owner: discord.abc.User | None
     roblox = ticket.get("roblox") or {}
     if roblox.get("status"):
         status += "\n" + roblox_line(roblox, settings, lang)
-    container.add_item(ui.TextDisplay(status))
+    container.add_item(_text(status))
 
     row = ui.ActionRow()
     if ticket.get("claimed_by"):
@@ -203,11 +208,11 @@ def ticket_view(ticket: dict, ttype: dict | None, owner: discord.abc.User | None
     if roblox.get("status"):
         row.add_item(_button("rblx", tid, tr("btn_roblox"), discord.ButtonStyle.secondary, "🔄"))
     container.add_item(row)
-    container.add_item(ui.TextDisplay(f"-# {tr('ticket_footer')}"))
+    container.add_item(_text(f"-# {tr('ticket_footer')}"))
 
     items: list[ui.Item] = []
     if mentions:
-        items.append(ui.TextDisplay(mentions))
+        items.append(_text(mentions))
     items.append(container)
     return _view(*items)
 
@@ -217,14 +222,14 @@ def close_request_view(ticket: dict, requester: discord.abc.User, text: str, set
     lang = ticket.get("language")
     tid = ticket["id"]
     container = ui.Container(
-        ui.TextDisplay(f"### 📨 {i18n.t(settings, lang, 'close_request_title')}\n{text}"),
+        _text(f"### :fev_bell: {i18n.t(settings, lang, 'close_request_title')}\n{text}"),
         ui.ActionRow(
             _button("creqok", tid, i18n.t(settings, lang, "btn_accept_close"), discord.ButtonStyle.danger, "🔒",
                     arg=requester.id),
             _button("creqno", tid, i18n.t(settings, lang, "btn_deny_close"), discord.ButtonStyle.secondary, "✖️",
                     arg=requester.id),
         ),
-        ui.TextDisplay(f"-# {i18n.t(settings, lang, 'close_request_footer', staff=str(requester))}"),
+        _text(f"-# {i18n.t(settings, lang, 'close_request_footer', staff=str(requester))}"),
         accent_colour=COLOR_WARN,
     )
     return _view(container)
@@ -246,8 +251,8 @@ def roblox_line(result: dict, settings: dict, lang: Optional[str]) -> str:
 def archived_view(ticket: dict, closer_id: int | None, reason: str | None) -> ui.LayoutView:
     tid = ticket["id"]
     container = ui.Container(
-        ui.TextDisplay(
-            f"### 🔒 Ticket #{ticket['number']:04d} fermé et archivé\n"
+        _text(
+            f"### :fev_shield: Ticket #{ticket['number']:04d} fermé et archivé\n"
             f"**Fermé par** {f'<@{closer_id}>' if closer_id else 'Système'} • {ts(ticket.get('closed_at'), 'R')}\n"
             f"**Raison** {reason or '*Aucune*'}\n"
             f"**Propriétaire** <@{ticket['owner_id']}>"
@@ -258,7 +263,7 @@ def archived_view(ticket: dict, closer_id: int | None, reason: str | None) -> ui
             _button("transcript", tid, "Transcription", discord.ButtonStyle.secondary, "📄"),
             _button("delete", tid, "Supprimer", discord.ButtonStyle.danger, "🗑️"),
         ),
-        ui.TextDisplay("-# Ce salon n'est visible que par les administrateurs. Seuls eux peuvent réouvrir."),
+        _text("-# Ce salon n'est visible que par les administrateurs. Seuls eux peuvent réouvrir."),
         accent_colour=COLOR_MUTED,
     )
     return _view(container)
@@ -266,7 +271,7 @@ def archived_view(ticket: dict, closer_id: int | None, reason: str | None) -> ui
 
 def delete_confirm_view(ticket: dict) -> ui.LayoutView:
     return _view(ui.Container(
-        ui.TextDisplay(f"### 🗑️ Supprimer définitivement le ticket #{ticket['number']:04d} ?\n"
+        _text(f"### :fev_delete: Supprimer définitivement le ticket #{ticket['number']:04d} ?\n"
                        "Le salon sera supprimé. La transcription reste disponible sur le dashboard."),
         ui.ActionRow(_button("delok", ticket["id"], "Confirmer la suppression", discord.ButtonStyle.danger)),
         accent_colour=COLOR_ERR,
@@ -276,14 +281,14 @@ def delete_confirm_view(ticket: dict) -> ui.LayoutView:
 def dm_close_view(text: str, file_name: str | None, guild: discord.Guild, settings: dict,
                   lang: Optional[str]) -> ui.LayoutView:
     container = ui.Container(accent_colour=COLOR_INFO)
-    header = ui.TextDisplay(f"### {i18n.t(settings, lang, 'dm_title', guild=guild.name)}\n{text}")
+    header = _text(f"### {i18n.t(settings, lang, 'dm_title', guild=guild.name)}\n{text}")
     if guild.icon:
         container.add_item(ui.Section(header, accessory=ui.Thumbnail(guild.icon.url)))
     else:
         container.add_item(header)
     if file_name:
         container.add_item(ui.File(f"attachment://{file_name}"))
-        container.add_item(ui.TextDisplay(f"-# {i18n.t(settings, lang, 'dm_download')}"))
+        container.add_item(_text(f"-# {i18n.t(settings, lang, 'dm_download')}"))
     return _view(container)
 
 
@@ -292,7 +297,7 @@ def rating_view(ticket: dict, text: str, settings: dict) -> ui.LayoutView:
         _button("rate", ticket["id"], "⭐" * n, discord.ButtonStyle.secondary, arg=n) for n in range(1, 6)
     ])
     title = i18n.t(settings, ticket.get("language"), "rating_title")
-    return _view(ui.Container(ui.TextDisplay(f"### {title}\n{text}"), row, accent_colour=COLOR_WARN))
+    return _view(ui.Container(_text(f"### {title}\n{text}"), row, accent_colour=COLOR_WARN))
 
 
 def translation_view(text: str, source: Optional[str], target: str, settings: dict) -> ui.LayoutView:
@@ -300,7 +305,7 @@ def translation_view(text: str, source: Optional[str], target: str, settings: di
     src = LANGUAGES.get(source or "", ("🏳️", (source or "?").upper()))[0]
     dst = LANGUAGES.get(target, ("🏳️", target))[0]
     header = f"-# 🌐 {src} → {dst} · {i18n.t(settings, target, 'auto_translation')}"
-    return _view(ui.Container(ui.TextDisplay(f"{header}\n{text}"[:3900]), accent_colour=COLOR_MUTED))
+    return _view(ui.Container(_text(f"{header}\n{text}"[:3900]), accent_colour=COLOR_MUTED))
 
 
 def blacklist_card(entry: dict, user: discord.abc.User | None, title: str, color: int = COLOR_ERR,

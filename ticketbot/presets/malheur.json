@@ -37,37 +37,37 @@
   "messages": {
     "fr": {
       "welcome": "Salut {user} 👋\nMerci d'avoir ouvert un ticket **{type}** sur **{guild}**. Un membre de l'équipe arrive très vite !\nExplique ta demande le plus précisément possible (captures d'écran et références bienvenues).",
-      "claimed": "🙋 {staff} prend ton ticket en charge, {user}. Tu es entre de bonnes mains !",
-      "unclaimed": "↩️ {staff} ne s'occupe plus de ce ticket : il est de nouveau disponible pour l'équipe.",
-      "close_request": "📨 {staff} propose de fermer ce ticket.\n**Raison :** {reason}\n{user}, tu peux **valider** la fermeture ou la **refuser** avec les boutons ci-dessous.",
-      "close_request_denied": "❌ {user} a refusé la fermeture : ce ticket reste ouvert.",
-      "blacklisted": "⛔ Tu ne peux pas ouvrir de ticket pour le moment : tu as été blacklisté du support.\n**Raison :** {reason}\n**Fin de la sanction :** {expires}",
-      "limit_reached": "⚠️ Tu as déjà **{max}** ticket(s) ouvert(s) : {channels}\nTermine-le(s) avant d'en ouvrir un nouveau.",
-      "missing_role": "🔒 Tu n'as pas le rôle nécessaire pour ouvrir ce type de ticket.",
-      "opened_ephemeral": "✅ Ton ticket est prêt : {channel}",
-      "dm_close": "Ton ticket **#{number}** ({type}) sur **{guild}** a été fermé par {staff}.\n**Raison :** {reason}\n📄 La transcription complète de la conversation est jointe à ce message. Merci d'avoir contacté Malheur !",
-      "dm_blacklist": "⛔ Tu as été blacklisté du système de tickets de **{guild}**.\n**Raison :** {reason}\n**Fin de la sanction :** {expires}",
-      "dm_unblacklist": "✅ Tu peux de nouveau ouvrir des tickets sur **{guild}**. Merci de respecter le support !",
-      "inactivity_warning": "⏰ {user}, ce ticket est inactif depuis un moment. Sans réponse de ta part, il sera fermé automatiquement {when}.",
+      "claimed": ":fev_user: {staff} prend ton ticket en charge, {user}. Tu es entre de bonnes mains !",
+      "unclaimed": ":fev_refresh: {staff} ne s'occupe plus de ce ticket : il est de nouveau disponible pour l'équipe.",
+      "close_request": ":fev_bell: {staff} propose de fermer ce ticket.\n**Raison :** {reason}\n{user}, tu peux **valider** la fermeture ou la **refuser** avec les boutons ci-dessous.",
+      "close_request_denied": ":fev_cross: {user} a refusé la fermeture : ce ticket reste ouvert.",
+      "blacklisted": ":fev_ban: Tu ne peux pas ouvrir de ticket pour le moment : tu as été blacklisté du support.\n**Raison :** {reason}\n**Fin de la sanction :** {expires}",
+      "limit_reached": ":fev_important: Tu as déjà **{max}** ticket(s) ouvert(s) : {channels}\nTermine-le(s) avant d'en ouvrir un nouveau.",
+      "missing_role": ":fev_shield: Tu n'as pas le rôle nécessaire pour ouvrir ce type de ticket.",
+      "opened_ephemeral": ":fev_check: Ton ticket est prêt : {channel}",
+      "dm_close": "Ton ticket **#{number}** ({type}) sur **{guild}** a été fermé par {staff}.\n**Raison :** {reason}\n:fev_download: La transcription complète de la conversation est jointe à ce message. Merci d'avoir contacté Malheur !",
+      "dm_blacklist": ":fev_ban: Tu as été blacklisté du système de tickets de **{guild}**.\n**Raison :** {reason}\n**Fin de la sanction :** {expires}",
+      "dm_unblacklist": ":fev_check: Tu peux de nouveau ouvrir des tickets sur **{guild}**. Merci de respecter le support !",
+      "inactivity_warning": ":fev_calendar: {user}, ce ticket est inactif depuis un moment. Sans réponse de ta part, il sera fermé automatiquement {when}.",
       "rating_prompt": "Comment as-tu trouvé l'aide reçue pour le ticket **#{number}** ? Ta note nous aide à nous améliorer 🙏",
-      "rating_thanks": "Merci pour ton retour ! ⭐ {rating}/5"
+      "rating_thanks": "Merci pour ton retour ! :fev_star: {rating}/5"
     },
     "en": {
       "welcome": "Hey {user} 👋\nThanks for opening a **{type}** ticket on **{guild}**. A team member will be with you very soon!\nDescribe your request as precisely as you can (screenshots and references are welcome).",
-      "claimed": "🙋 {staff} is taking care of your ticket, {user}. You're in good hands!",
-      "unclaimed": "↩️ {staff} is no longer handling this ticket: it is available to the team again.",
-      "close_request": "📨 {staff} proposes to close this ticket.\n**Reason:** {reason}\n{user}, you can **confirm** the closing or **decline** it with the buttons below.",
-      "close_request_denied": "❌ {user} declined the closing: this ticket stays open.",
-      "blacklisted": "⛔ You can't open a ticket right now: you have been blacklisted from support.\n**Reason:** {reason}\n**Sanction ends:** {expires}",
-      "limit_reached": "⚠️ You already have **{max}** open ticket(s): {channels}\nFinish them before opening a new one.",
-      "missing_role": "🔒 You don't have the role required to open this type of ticket.",
-      "opened_ephemeral": "✅ Your ticket is ready: {channel}",
-      "dm_close": "Your ticket **#{number}** ({type}) on **{guild}** was closed by {staff}.\n**Reason:** {reason}\n📄 The full transcript of the conversation is attached to this message. Thanks for contacting Malheur!",
-      "dm_blacklist": "⛔ You have been blacklisted from the ticket system of **{guild}**.\n**Reason:** {reason}\n**Sanction ends:** {expires}",
-      "dm_unblacklist": "✅ You can open tickets on **{guild}** again. Thanks for respecting the support!",
-      "inactivity_warning": "⏰ {user}, this ticket has been inactive for a while. Without an answer from you, it will be closed automatically {when}.",
+      "claimed": ":fev_user: {staff} is taking care of your ticket, {user}. You're in good hands!",
+      "unclaimed": ":fev_refresh: {staff} is no longer handling this ticket: it is available to the team again.",
+      "close_request": ":fev_bell: {staff} proposes to close this ticket.\n**Reason:** {reason}\n{user}, you can **confirm** the closing or **decline** it with the buttons below.",
+      "close_request_denied": ":fev_cross: {user} declined the closing: this ticket stays open.",
+      "blacklisted": ":fev_ban: You can't open a ticket right now: you have been blacklisted from support.\n**Reason:** {reason}\n**Sanction ends:** {expires}",
+      "limit_reached": ":fev_important: You already have **{max}** open ticket(s): {channels}\nFinish them before opening a new one.",
+      "missing_role": ":fev_shield: You don't have the role required to open this type of ticket.",
+      "opened_ephemeral": ":fev_check: Your ticket is ready: {channel}",
+      "dm_close": "Your ticket **#{number}** ({type}) on **{guild}** was closed by {staff}.\n**Reason:** {reason}\n:fev_download: The full transcript of the conversation is attached to this message. Thanks for contacting Malheur!",
+      "dm_blacklist": ":fev_ban: You have been blacklisted from the ticket system of **{guild}**.\n**Reason:** {reason}\n**Sanction ends:** {expires}",
+      "dm_unblacklist": ":fev_check: You can open tickets on **{guild}** again. Thanks for respecting the support!",
+      "inactivity_warning": ":fev_calendar: {user}, this ticket has been inactive for a while. Without an answer from you, it will be closed automatically {when}.",
       "rating_prompt": "How was the help you received for ticket **#{number}**? Your rating helps us improve 🙏",
-      "rating_thanks": "Thanks for your feedback! ⭐ {rating}/5"
+      "rating_thanks": "Thanks for your feedback! :fev_star: {rating}/5"
     }
   },
   "roblox": {
@@ -623,16 +623,16 @@
       "en": "### 🎫 We've moved to a new support system\nHi! **Malheur** has switched to a **new ticket system**, with a form tailored to each request.\n\nThis ticket was opened with the **old system**. To make sure your request is handled, please **reopen a ticket as soon as possible** in {panel}:\n1. **Pick** the category that matches your request;\n2. **Fill in** the short form;\n3. **Remind us** of what you already wrote here, or attach your images.\n\nThank you for your understanding and patience 💙\n-# The Malheur team"
     },
     "bosseur_dm": {
-      "fr": "### ⚡ Tu as un support prioritaire\nBonjour {user} ! Grâce à ton rôle **Bosseur**, tu bénéficies d'un **support prioritaire** sur **Malheur** : tes demandes sont traitées en priorité par l'équipe.\n\n**Comment faire ?**\n1. Va dans {panel} ;\n2. Ouvre un ticket **{type}** (réservé aux Bosseurs) ;\n3. Remplis le court formulaire : on s'occupe de toi en priorité.\n\nMerci pour ton travail 💙\n-# L'équipe Malheur · message automatique",
-      "en": "### ⚡ You have priority support\nHi {user}! Thanks to your **Bosseur** role, you get **priority support** on **Malheur**: your requests are handled first by the team.\n\n**How does it work?**\n1. Go to {panel};\n2. Open a **{type}** ticket (reserved for Bosseurs);\n3. Fill in the short form: we take care of you first.\n\nThanks for your work 💙\n-# The Malheur team · automatic message"
+      "fr": "### :fev_crown: Tu as un support prioritaire\nBonjour {user} ! Grâce à ton rôle **Bosseur**, tu bénéficies d'un **support prioritaire** sur **Malheur** : tes demandes sont traitées en priorité par l'équipe.\n\n**Comment faire ?**\n1. Va dans {panel} ;\n2. Ouvre un ticket **{type}** (réservé aux Bosseurs) ;\n3. Remplis le court formulaire : on s'occupe de toi en priorité.\n\nMerci pour ton travail 💙\n-# L'équipe Malheur · message automatique",
+      "en": "### :fev_crown: You have priority support\nHi {user}! Thanks to your **Bosseur** role, you get **priority support** on **Malheur**: your requests are handled first by the team.\n\n**How does it work?**\n1. Go to {panel};\n2. Open a **{type}** ticket (reserved for Bosseurs);\n3. Fill in the short form: we take care of you first.\n\nThanks for your work 💙\n-# The Malheur team · automatic message"
     },
     "auto_close": {
-      "fr": "### ⏰ Fermeture automatique après 72 h\nLes tickets **sans aucune activité pendant 72 h** sont **fermés automatiquement** (la transcription est envoyée en message privé au membre).\nSi ta demande n'est pas terminée, **réponds simplement ici** : le ticket restera ouvert.",
-      "en": "### ⏰ Automatic closing after 72 h\nTickets with **no activity for 72 h** are **closed automatically** (the transcript is sent by private message to the member).\nIf your request isn't finished, **just reply here**: the ticket will stay open."
+      "fr": "### :fev_calendar: Fermeture automatique après 72 h\nLes tickets **sans aucune activité pendant 72 h** sont **fermés automatiquement** (la transcription est envoyée en message privé au membre).\nSi ta demande n'est pas terminée, **réponds simplement ici** : le ticket restera ouvert.",
+      "en": "### :fev_calendar: Automatic closing after 72 h\nTickets with **no activity for 72 h** are **closed automatically** (the transcript is sent by private message to the member).\nIf your request isn't finished, **just reply here**: the ticket will stay open."
     },
     "old_72h": {
-      "fr": "### ⏰ Ce ticket sera fermé dans 72 h\n{user}, ce ticket de l'**ancien système** sera **fermé et archivé automatiquement {when}**.\nSi ta demande n'est pas terminée, **ouvre un nouveau ticket** dans {panel} avant cette échéance. Merci de ta compréhension !\n-# L'équipe Malheur",
-      "en": "### ⏰ This ticket will be closed in 72 h\n{user}, this **old-system** ticket will be **closed and archived automatically {when}**.\nIf your request isn't finished, **please open a new ticket** in {panel} before then. Thank you for understanding!\n-# The Malheur team"
+      "fr": "### :fev_calendar: Ce ticket sera fermé dans 72 h\n{user}, ce ticket de l'**ancien système** sera **fermé et archivé automatiquement {when}**.\nSi ta demande n'est pas terminée, **ouvre un nouveau ticket** dans {panel} avant cette échéance. Merci de ta compréhension !\n-# L'équipe Malheur",
+      "en": "### :fev_calendar: This ticket will be closed in 72 h\n{user}, this **old-system** ticket will be **closed and archived automatically {when}**.\nIf your request isn't finished, **please open a new ticket** in {panel} before then. Thank you for understanding!\n-# The Malheur team"
     }
   }
 }
