@@ -5,7 +5,7 @@ import logging
 import discord
 from discord.ext import commands, tasks
 
-from core import i18n, layouts
+from core import i18n, layouts, notices
 from core.bot import TicketBot
 from core.database import now
 from core.utils import ts
@@ -19,11 +19,13 @@ class Tasks(commands.Cog):
         self.blacklist_expiry.start()
         self.inactivity.start()
         self.archive_cleanup.start()
+        self.old_tickets_closing.start()
 
     async def cog_unload(self):
         self.blacklist_expiry.cancel()
         self.inactivity.cancel()
         self.archive_cleanup.cancel()
+        self.old_tickets_closing.cancel()
 
     @tasks.loop(minutes=1)
     async def blacklist_expiry(self):
@@ -36,6 +38,19 @@ class Tasks(commands.Cog):
                 await self.bot.tickets.unblacklist(guild, entry["user_id"], None, "Expiration de la sanction")
             except Exception:  # noqa: BLE001 - never kill the loop
                 log.exception("Blacklist expiry failed for %s", entry["id"])
+
+    @tasks.loop(minutes=30)
+    async def old_tickets_closing(self):
+        """Old-system channels warned 72 h ago: archived (admin-only), never deleted."""
+        try:
+            for name in await notices.archive_due(self.bot):
+                log.info("Ancien ticket archivé : #%s", name)
+        except Exception:  # noqa: BLE001
+            log.exception("Fermeture des anciens tickets impossible")
+
+    @old_tickets_closing.before_loop
+    async def _before_old_closing(self):
+        await self.bot.wait_until_ready()
 
     @tasks.loop(minutes=5)
     async def inactivity(self):

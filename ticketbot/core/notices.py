@@ -419,3 +419,121 @@ async def run_pending_open(bot: "TicketBot") -> None:
             log.info("[notice] %s", line)
     except Exception as exc:  # noqa: BLE001
         log.error("Avertissement des tickets ouverts impossible : %s", exc)
+
+
+# ====================================================================== old tickets: 72 h notice, then closing
+
+OLD72_KIND = "old_72h"           # the 72 h notice was posted in the channel (sent_at = start of the countdown)
+OLD72_DONE = "old_72h_archived"  # the channel was closed and archived
+OLD72_CONFIG = "old_72h_auto"    # bot_config: the countdown was started by an explicit « send » (enables the closing)
+OLD72_SECONDS = 72 * 3600
+
+
+async def old_notified(bot: "TicketBot", guild: discord.Guild) -> list[tuple[discord.TextChannel, int]]:
+    """Old-system channels that already received the « new system » notice: (channel, opener id)."""
+    rows = await bot.db.fetchall("SELECT channel_id, user_id FROM notices WHERE kind = ?", KIND)
+    out = []
+    for row in rows:
+        ch = guild.get_channel(row["channel_id"])
+        if isinstance(ch, discord.TextChannel) and await bot.db.get_ticket_by_channel(ch.id) is None:   # never our own tickets
+            out.append((ch, row["user_id"]))
+    return out
+
+
+async def run_old72(bot: "TicketBot", guild: discord.Guild, texts: dict, send: bool, limit: int | None = None) -> list[str]:
+    targets, skipped = [], {}
+    for ch, uid in await old_notified(bot, guild):
+        if await bot.db.notice_sent(ch.id, OLD72_KIND):
+            skipped["déjà prévenu (72 h)"] = skipped.get("déjà prévenu (72 h)", 0) + 1
+        elif not ch.permissions_for(guild.me).send_messages:
+            skipped["le bot n'a pas accès au salon"] = skipped.get("le bot n'a pas accès au salon", 0) + 1
+        else:
+            targets.append((ch, uid))
+    targets = targets[:limit] if limit else targets
+    lines = [f"Anciens salons à prévenir (fermeture dans 72 h) : {len(targets)}"]
+    lines += [f"  ignorés — {k} : {v}" for k, v in skipped.items()]
+    if not send:
+        lines += [f"  → #{c.name}" for c, _ in targets[:20]]
+        lines.append("SIMULATION : aucun message envoyé, aucune fermeture programmée.")
+        return lines
+    panel = next((p["channel_id"] for p in await bot.db.get_panels(guild.id) if p["channel_id"]), None)
+    deadline = int(__import__("time").time()) + OLD72_SECONDS
+    when = f"<t:{deadline}:R>"
+    sent = failed = 0
+    for ch, uid in targets:
+        member = guild.get_member(uid)
+        fill = lambda text, p: (text.replace("{user}", member.mention if member else "").replace("{when}", when)
+                                .replace("{panel}", p))
+        try:
+            await ch.send(view=ui.LayoutView(timeout=None).add_item(ui.Container(
+                ui.TextDisplay(fill(texts["fr"], f"<#{panel}>" if panel else "le salon des tickets")),
+                ui.Separator(spacing=discord.SeparatorSpacing.large),
+                ui.TextDisplay(fill(texts["en"], f"<#{panel}>" if panel else "the tickets channel")),
+                accent_colour=0xF59E0B)),
+                allowed_mentions=discord.AllowedMentions(users=[member] if member else False))
+            await bot.db.add_notice(ch.id, OLD72_KIND, uid)
+            sent += 1
+        except discord.HTTPException as exc:
+            failed += 1
+            log.warning("Avertissement 72 h impossible dans %s : %s", ch.id, exc.text or exc)
+        await asyncio.sleep(SEND_DELAY)
+    await bot.db.set_bot_config(OLD72_CONFIG, {"enabled": True})
+    lines.append(f"ENVOI TERMINÉ : {sent} message(s) envoyé(s), {failed} échec(s). "
+                 f"Fermeture et archivage des salons prévenus le {__import__('datetime').datetime.fromtimestamp(deadline):%d/%m %H:%M} (UTC).")
+    return lines
+
+
+async def archive_due(bot: "TicketBot") -> list[str]:
+    """Close (= move to the admin-only archive, nothing is deleted) the old channels whose 72 h are over."""
+    if not (await bot.db.get_bot_config(OLD72_CONFIG)).get("enabled") or len(bot.guilds) != 1:
+        return []
+    guild = bot.guilds[0]
+    settings = await bot.db.get_settings(guild.id)
+    cutoff = int(__import__("time").time()) - OLD72_SECONDS
+    rows = await bot.db.fetchall("SELECT channel_id, user_id FROM notices WHERE kind = ? AND sent_at <= ?", OLD72_KIND, cutoff)
+    out = []
+    for row in rows:
+        ch = guild.get_channel(row["channel_id"])
+        if not isinstance(ch, discord.TextChannel) or await bot.db.notice_sent(ch.id, OLD72_DONE):
+            continue
+        if await bot.db.get_ticket_by_channel(ch.id) is not None:
+            continue   # safety: a channel of the new system is never touched here
+        try:
+            archive_ow = bot.tickets.archive_overwrites(guild, settings)
+            category, new_ids = await bot.tickets._pick_category(guild, settings["archive_category_ids"],
+                                                                 "📁 Archives tickets", archive_ow)
+            if new_ids is not None:
+                settings = {**settings, "archive_category_ids": new_ids}
+                await bot.db.save_settings(guild.id, settings)
+            await ch.send(view=ui.LayoutView(timeout=None).add_item(ui.Container(ui.TextDisplay(
+                "### 🔒 Ticket fermé / Ticket closed\nFermeture automatique (ancien système) — 72 h écoulées. "
+                "Ouvre un nouveau ticket si besoin.\nAutomatic closing (old system) — 72 h elapsed. Open a new ticket if needed."),
+                accent_colour=0xEF4444)), allowed_mentions=discord.AllowedMentions.none())
+            await ch.edit(category=category, overwrites=archive_ow, reason="Fermeture automatique (ancien système, 72 h)")
+            await bot.db.add_notice(ch.id, OLD72_DONE, row["user_id"])
+            out.append(ch.name)
+        except Exception as exc:  # noqa: BLE001 - one channel must never block the others
+            log.warning("Archivage impossible pour %s : %s", ch.id, exc)
+    return out
+
+
+async def run_pending_old72(bot: "TicketBot") -> None:
+    """`data/notify_old_72h.txt` : `malheur dry` / `malheur send` (+ `limit=N`)."""
+    path = os.path.join(os.path.dirname(os.path.abspath(bot.db.path)), "notify_old_72h.txt")
+    if not os.path.exists(path):
+        return
+    try:
+        with open(path, encoding="utf-8") as f:
+            tokens = shlex.split(f.read())
+        os.replace(path, path + ".done")
+        texts = ((load_preset(tokens[0] if tokens else "") or {}).get("notices") or {}).get("old_72h")
+        if not texts or not {"fr", "en"} <= set(texts):
+            raise ValueError("aucun texte `notices.old_72h` (fr + en) dans le préréglage")
+        if len(bot.guilds) != 1:
+            raise ValueError("le bot doit être sur un seul serveur")
+        opt = {t.split("=", 1)[0]: t.split("=", 1)[1] for t in tokens[1:] if "=" in t}
+        limit = int(opt["limit"]) if opt.get("limit", "").isdigit() else None
+        for line in await run_old72(bot, bot.guilds[0], texts, "send" in tokens[1:], limit):
+            log.info("[notice] %s", line)
+    except Exception as exc:  # noqa: BLE001
+        log.error("Avertissement 72 h des anciens tickets impossible : %s", exc)

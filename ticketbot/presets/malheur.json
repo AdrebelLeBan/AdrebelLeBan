@@ -629,6 +629,10 @@
     "auto_close": {
       "fr": "### ⏰ Fermeture automatique après 72 h\nLes tickets **sans aucune activité pendant 72 h** sont **fermés automatiquement** (la transcription est envoyée en message privé au membre).\nSi ta demande n'est pas terminée, **réponds simplement ici** : le ticket restera ouvert.",
       "en": "### ⏰ Automatic closing after 72 h\nTickets with **no activity for 72 h** are **closed automatically** (the transcript is sent by private message to the member).\nIf your request isn't finished, **just reply here**: the ticket will stay open."
+    },
+    "old_72h": {
+      "fr": "### ⏰ Ce ticket sera fermé dans 72 h\n{user}, ce ticket de l'**ancien système** sera **fermé et archivé automatiquement {when}**.\nSi ta demande n'est pas terminée, **ouvre un nouveau ticket** dans {panel} avant cette échéance. Merci de ta compréhension !\n-# L'équipe Malheur",
+      "en": "### ⏰ This ticket will be closed in 72 h\n{user}, this **old-system** ticket will be **closed and archived automatically {when}**.\nIf your request isn't finished, **please open a new ticket** in {panel} before then. Thank you for understanding!\n-# The Malheur team"
     }
   }
 }
