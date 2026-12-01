@@ -103,7 +103,7 @@ Pour l'activer : **Dashboard › Paramètres › Langues**. Coche les langues pr
 - **Staff par langue** : par exemple, un rôle « Support EN » est ajouté et mentionné uniquement sur les tickets en anglais.
 - **Contenu traduisible** : pour chaque type (nom, description, accueil, questions et placeholders) et chaque panel (titre, description, placeholder, pied de page). Un champ vide reprend la version par défaut.
 - **Messages › onglet par langue** : les 66 textes du bot sont modifiables par langue (15 messages et 51 textes d'interface).
-- La variable `{lang}` est disponible dans le nom des salons (par ex. `{lang}-{type}-{number}`), et les statistiques sont réparties par langue.
+- Dans le nom des salons, `{lang}` donne le **drapeau** de la langue du ticket (par ex. `{lang}-{type}-{number}` → `🇫🇷-commande-ugc-0001`) et `{lang_code}` son code (`fr`). Si Discord refusait un nom avec emoji, le bot réessaie sans emoji. Les statistiques sont réparties par langue.
 - **Ajouter une langue** : ajoute-la dans `LANGUAGES` et `STRINGS` de `core/i18n.py`. Un test vérifie que toutes les clés et toutes les variables sont présentes.
 
 ## 🔁 Traduction automatique

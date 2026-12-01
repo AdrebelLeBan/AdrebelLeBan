@@ -165,7 +165,22 @@ class TicketService:
     def _channel_name(self, template: str, ticket: dict, ttype: Optional[dict], owner) -> str:
         return slugify(fmt(template, number=f"{ticket['number']:04d}", type=(ttype or {}).get("name", "ticket"),
                            user=getattr(owner, "name", str(ticket["owner_id"])),
-                           priority=ticket.get("priority", "normal"), lang=ticket.get("language") or ""))
+                           priority=ticket.get("priority", "normal"),
+                           lang=i18n.LANGUAGES.get(ticket.get("language") or "", ("",))[0],   # the flag: 🇫🇷
+                           lang_code=ticket.get("language") or ""))                            # the code: fr
+
+    @staticmethod
+    async def _with_safe_name(call, name: str, **kwargs):
+        """`await call(name=name, **kwargs)`; if Discord refuses a name with emoji, retry with an ASCII-only name
+        (a ticket must never fail to open because of a flag in its channel name)."""
+        try:
+            return await call(name=name, **kwargs)
+        except discord.HTTPException as exc:
+            if exc.status != 400 or name.isascii():
+                raise
+            fallback = slugify(name, ascii_only=True)
+            log.warning("Nom de salon %r refusé par Discord, nouvel essai avec %r", name, fallback)
+            return await call(name=fallback, **kwargs)
 
     def _mentions(self, ticket: dict, ttype: Optional[dict], settings: dict) -> str:
         parts = [f"<@{ticket['owner_id']}>"]
@@ -269,8 +284,8 @@ class TicketService:
         if new_ids is not None:
             await self.db.update_type(ttype["id"], discord_category_ids=new_ids)
         template = ttype.get("channel_name_template") or settings["channel_name_template"]
-        channel = await guild.create_text_channel(
-            self._channel_name(template, draft, ttype, member), category=category,
+        channel = await self._with_safe_name(
+            guild.create_text_channel, self._channel_name(template, draft, ttype, member), category=category,
             overwrites=self.build_overwrites(guild, draft, ttype, settings),
             topic=f"Ticket #{number:04d} • {member} ({member.id}) • {ttype['name']} • {i18n.label(lang)}",
             reason=f"Ticket ouvert par {member}",
@@ -474,8 +489,8 @@ class TicketService:
             if new_ids is not None:
                 settings = {**settings, "archive_category_ids": new_ids}
                 await self.db.save_settings(guild.id, settings)
-            await channel.edit(name=self._channel_name(settings["closed_name_template"], ticket, ttype, owner),
-                               category=category, overwrites=archive_ow, reason=f"Ticket fermé ({staff_text})")
+            await self._with_safe_name(channel.edit, self._channel_name(settings["closed_name_template"], ticket, ttype, owner),
+                                       category=category, overwrites=archive_ow, reason=f"Ticket fermé ({staff_text})")
             await channel.send(view=layouts.archived_view(ticket, closer.id if closer else None, reason),
                                allowed_mentions=discord.AllowedMentions.none())
         await self.db.log(guild.id, "close", closer.id if closer else None, ticket["id"], reason)
@@ -524,9 +539,9 @@ class TicketService:
             await self.db.update_type(ttype["id"], discord_category_ids=new_ids)
         template = (ttype or {}).get("channel_name_template") or settings["channel_name_template"]
         owner = guild.get_member(ticket["owner_id"])
-        await channel.edit(name=self._channel_name(template, ticket, ttype, owner), category=category,
-                           overwrites=self.build_overwrites(guild, ticket, ttype, settings),
-                           reason=f"Ticket réouvert par {admin}")
+        await self._with_safe_name(channel.edit, self._channel_name(template, ticket, ttype, owner), category=category,
+                                   overwrites=self.build_overwrites(guild, ticket, ttype, settings),
+                                   reason=f"Ticket réouvert par {admin}")
         await self.db.update_ticket(ticket["id"], status="open", closed_at=None, closed_by=None, close_reason=None,
                                     reopen_count=ticket["reopen_count"] + 1, last_activity=now(),
                                     inactivity_warned=0)

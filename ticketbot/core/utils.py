@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 import time
+import unicodedata
 from typing import Optional
 
 import discord
@@ -69,10 +70,22 @@ def fmt(template: str, **values) -> str:
     return template.format_map(_SafeDict({k: ("" if v is None else v) for k, v in values.items()}))
 
 
-def slugify(text: str, limit: int = 90) -> str:
+# Emoji kept in channel names: flags (regional indicators), pictographs, dingbats, joiner and variation selector
+_EMOJI = "\U0001F1E6-\U0001F1FF\U0001F300-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u200d\ufe0f"
+_SLUG_UNICODE = re.compile(rf"[^a-z0-9\-_àâäéèêëïîôöùûüç{_EMOJI}]+")
+_SLUG_ASCII = re.compile(r"[^a-z0-9\-_]+")
+
+
+def slugify(text: str, limit: int = 90, ascii_only: bool = False) -> str:
+    """Discord channel name: lower case, hyphens, accents and emoji (flags…) kept unless `ascii_only`."""
     text = text.lower()
-    text = re.sub(r"[^a-z0-9\-_àâäéèêëïîôöùûüç]+", "-", text)
-    return re.sub(r"-{2,}", "-", text).strip("-")[:limit] or "ticket"
+    if ascii_only:
+        text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    text = (_SLUG_ASCII if ascii_only else _SLUG_UNICODE).sub("-", text)
+    name = re.sub(r"-{2,}", "-", text).strip("-")[:limit]
+    while len(name.encode("utf-16-le")) // 2 > 100:   # Discord counts UTF-16 units (a flag is 4)
+        name = name[:-1]
+    return name.strip("-") or "ticket"
 
 
 def unix() -> int:
