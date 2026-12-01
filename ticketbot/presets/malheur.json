@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Malheur — création UGC Roblox (FR + EN)",
-    "description": "6 types de tickets (commande UGC, recrutement, support, suggestion, partenariat, signalement) avec leurs formulaires, le panel, 16 réponses rapides FR/EN et les réglages (français par défaut, traduction anglaise et automatique). Les catégories Discord « Ticket », « Ticket Travaux », « Ticket Autre », « Ticket Suggestion » sont reprises si elles existent."
+    "description": "6 types de tickets (commande UGC, recrutement, support, suggestion, partenariat, signalement) avec leurs formulaires, le panel, les 15 messages du bot, 16 réponses rapides FR/EN et les réglages (français par défaut, traduction anglaise et automatique). Les catégories Discord « Ticket », « Ticket Travaux », « Ticket Autre », « Ticket Suggestion » sont reprises si elles existent."
   },
   "settings": {
     "languages": [
@@ -33,6 +33,42 @@
     "inactivity_hours": 0,
     "inactivity_grace_hours": 12,
     "delete_archived_after_days": 0
+  },
+  "messages": {
+    "fr": {
+      "welcome": "Salut {user} 👋\nMerci d'avoir ouvert un ticket **{type}** sur **{guild}**. Un membre de l'équipe arrive très vite !\nExplique ta demande le plus précisément possible (captures d'écran et références bienvenues).",
+      "claimed": "🙋 {staff} prend ton ticket en charge, {user}. Tu es entre de bonnes mains !",
+      "unclaimed": "↩️ {staff} ne s'occupe plus de ce ticket : il est de nouveau disponible pour l'équipe.",
+      "close_request": "📨 {user} souhaite fermer ce ticket.\n**Raison :** {reason}\nUn membre du staff doit valider la fermeture.",
+      "close_request_denied": "❌ {staff} a refusé la demande de fermeture : ce ticket reste ouvert.",
+      "blacklisted": "⛔ Tu ne peux pas ouvrir de ticket pour le moment : tu as été blacklisté du support.\n**Raison :** {reason}\n**Fin de la sanction :** {expires}",
+      "limit_reached": "⚠️ Tu as déjà **{max}** ticket(s) ouvert(s) : {channels}\nTermine-le(s) avant d'en ouvrir un nouveau.",
+      "missing_role": "🔒 Tu n'as pas le rôle nécessaire pour ouvrir ce type de ticket.",
+      "opened_ephemeral": "✅ Ton ticket est prêt : {channel}",
+      "dm_close": "Ton ticket **#{number}** ({type}) sur **{guild}** a été fermé par {staff}.\n**Raison :** {reason}\n📄 La transcription complète de la conversation est jointe à ce message. Merci d'avoir contacté Malheur !",
+      "dm_blacklist": "⛔ Tu as été blacklisté du système de tickets de **{guild}**.\n**Raison :** {reason}\n**Fin de la sanction :** {expires}",
+      "dm_unblacklist": "✅ Tu peux de nouveau ouvrir des tickets sur **{guild}**. Merci de respecter le support !",
+      "inactivity_warning": "⏰ {user}, ce ticket est inactif depuis un moment. Sans réponse de ta part, il sera fermé automatiquement {when}.",
+      "rating_prompt": "Comment as-tu trouvé l'aide reçue pour le ticket **#{number}** ? Ta note nous aide à nous améliorer 🙏",
+      "rating_thanks": "Merci pour ton retour ! ⭐ {rating}/5"
+    },
+    "en": {
+      "welcome": "Hey {user} 👋\nThanks for opening a **{type}** ticket on **{guild}**. A team member will be with you very soon!\nDescribe your request as precisely as you can (screenshots and references are welcome).",
+      "claimed": "🙋 {staff} is taking care of your ticket, {user}. You're in good hands!",
+      "unclaimed": "↩️ {staff} is no longer handling this ticket: it is available to the team again.",
+      "close_request": "📨 {user} would like to close this ticket.\n**Reason:** {reason}\nA staff member has to confirm the closing.",
+      "close_request_denied": "❌ {staff} denied the close request: this ticket stays open.",
+      "blacklisted": "⛔ You can't open a ticket right now: you have been blacklisted from support.\n**Reason:** {reason}\n**Sanction ends:** {expires}",
+      "limit_reached": "⚠️ You already have **{max}** open ticket(s): {channels}\nFinish them before opening a new one.",
+      "missing_role": "🔒 You don't have the role required to open this type of ticket.",
+      "opened_ephemeral": "✅ Your ticket is ready: {channel}",
+      "dm_close": "Your ticket **#{number}** ({type}) on **{guild}** was closed by {staff}.\n**Reason:** {reason}\n📄 The full transcript of the conversation is attached to this message. Thanks for contacting Malheur!",
+      "dm_blacklist": "⛔ You have been blacklisted from the ticket system of **{guild}**.\n**Reason:** {reason}\n**Sanction ends:** {expires}",
+      "dm_unblacklist": "✅ You can open tickets on **{guild}** again. Thanks for respecting the support!",
+      "inactivity_warning": "⏰ {user}, this ticket has been inactive for a while. Without an answer from you, it will be closed automatically {when}.",
+      "rating_prompt": "How was the help you received for ticket **#{number}**? Your rating helps us improve 🙏",
+      "rating_thanks": "Thanks for your feedback! ⭐ {rating}/5"
+    }
   },
   "types": [
     {

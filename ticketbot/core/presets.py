@@ -7,7 +7,7 @@ A preset is a JSON file in `presets/`. Applying one is conservative by design:
   - a ticket type with the same name as one of the preset is updated (not duplicated), and the existing panel
     is updated instead of creating a second one.
 It can be applied from the dashboard (Préréglages) or once at startup by dropping `data/apply_preset.txt`
-(content: the preset name, optionally followed by a guild id).
+(content: the preset name, optionally followed by a guild id and/or parts: settings messages types panel tags).
 """
 from __future__ import annotations
 
@@ -99,65 +99,81 @@ def detect_categories(guild: discord.Guild) -> tuple[Optional[discord.CategoryCh
     return pick(tickets, "de tickets"), pick(archive, "d'archives"), notes
 
 
-async def apply_preset(bot: "TicketBot", guild: discord.Guild, preset: dict) -> list[str]:
-    """Apply `preset` to `guild`. Returns a human readable report (French)."""
+ALL_PARTS = ("settings", "messages", "types", "panel", "tags")
+
+
+async def apply_preset(bot: "TicketBot", guild: discord.Guild, preset: dict,
+                       parts: Optional[set[str] | list[str]] = None) -> list[str]:
+    """Apply `preset` (or only some `parts` of it: settings, messages, types, panel, tags) to `guild`.
+    Returns a human readable report (French)."""
+    parts = (set(parts) & set(ALL_PARTS)) if parts else set(ALL_PARTS)
     db = bot.db
     report: list[str] = []
     name = preset.get("meta", {}).get("name", "?")
-
     ticket_cat, archive_cat, notes = detect_categories(guild)
 
-    # ---- settings (never the server-specific choices)
+    # ---- settings + messages (never the server-specific choices)
     settings = dict(await db.get_settings(guild.id))
-    applied = [k for k in preset.get("settings", {}) if k in DEFAULT_SETTINGS and k not in PROTECTED_SETTINGS]
-    for key in applied:
-        settings[key] = preset["settings"][key]
-    for lang, texts in (preset.get("messages") or {}).items():
-        merged = dict(settings.get("messages_i18n", {}).get(lang, {}))
-        merged.update(texts)
-        settings.setdefault("messages_i18n", {})[lang] = merged
-    if archive_cat and not settings.get("archive_category_ids"):
-        settings["archive_category_ids"] = [archive_cat.id]
-        report.append(f"Catégorie d'archives : « {archive_cat.name} » (détectée)")
-    await db.save_settings(guild.id, settings)
+    applied: list[str] = []
+    if "settings" in parts:
+        applied = [k for k in preset.get("settings", {}) if k in DEFAULT_SETTINGS and k not in PROTECTED_SETTINGS]
+        for key in applied:
+            settings[key] = preset["settings"][key]
+        if archive_cat and not settings.get("archive_category_ids"):
+            settings["archive_category_ids"] = [archive_cat.id]
+            report.append(f"Catégorie d'archives : « {archive_cat.name} » (détectée)")
+    if "messages" in parts and preset.get("messages"):
+        count = 0
+        for lang, texts in preset["messages"].items():
+            merged = dict(settings.get("messages_i18n", {}).get(lang, {}))
+            merged.update(texts)
+            settings.setdefault("messages_i18n", {})[lang] = merged
+            count += len(texts)
+        report.append(f"Messages : {count} textes remplis ({', '.join(l.upper() for l in preset['messages'])})")
+    if parts & {"settings", "messages"}:
+        await db.save_settings(guild.id, settings)
     settings = await db.get_settings(guild.id)
-    report.append(f"Réglages : {len(applied)} appliqués — langues {', '.join(settings['languages'])}, "
-                  f"traduction automatique {'activée' if settings['translation_enabled'] else 'désactivée'}")
+    if "settings" in parts:
+        report.append(f"Réglages : {len(applied)} appliqués — langues {', '.join(settings['languages'])}, "
+                      f"traduction automatique {'activée' if settings['translation_enabled'] else 'désactivée'}")
 
     # ---- ticket types (matched by name)
     existing = {t["name"].casefold(): t for t in await db.get_types(guild.id)}
     type_ids: list[int] = []
-    created, updated, mapping = [], [], []
-    for position, spec in enumerate(preset.get("types", [])):
-        values = {k: spec[k] for k in TYPE_FIELDS if k in spec}
-        values.update(position=position, enabled=1)
-        # the server's own category for this type: by the exact name the preset expects, else the only « ticket » one
-        category = category_named(guild, spec["category"]) if spec.get("category") else None
-        category = category or ticket_cat
-        current = existing.get(spec["name"].casefold())
-        if current:
-            if category and not current["discord_category_ids"]:
-                values["discord_category_ids"] = [category.id]
-                mapping.append(f"{spec['name']} → {category.name}")
-            await db.update_type(current["id"], **values)
-            type_ids.append(current["id"])
-            updated.append(spec["name"])
-        else:
-            if category:
-                values["discord_category_ids"] = [category.id]
-                mapping.append(f"{spec['name']} → {category.name}")
-            type_ids.append(await db.create_type(guild.id, **values))
-            created.append(spec["name"])
-    if created:
-        report.append("Types créés : " + ", ".join(created))
-    if updated:
-        report.append("Types mis à jour : " + ", ".join(updated))
-    if mapping:
-        report.append("Catégories Discord reprises : " + " ; ".join(mapping))
+    if "types" in parts:
+        created, updated, mapping = [], [], []
+        for position, spec in enumerate(preset.get("types", [])):
+            values = {k: spec[k] for k in TYPE_FIELDS if k in spec}
+            values.update(position=position, enabled=1)
+            # the server's own category for this type: by the exact name the preset expects, else the only « ticket » one
+            category = category_named(guild, spec["category"]) if spec.get("category") else None
+            category = category or ticket_cat
+            current = existing.get(spec["name"].casefold())
+            if current:
+                if category and not current["discord_category_ids"]:
+                    values["discord_category_ids"] = [category.id]
+                    mapping.append(f"{spec['name']} → {category.name}")
+                await db.update_type(current["id"], **values)
+                type_ids.append(current["id"])
+                updated.append(spec["name"])
+            else:
+                if category:
+                    values["discord_category_ids"] = [category.id]
+                    mapping.append(f"{spec['name']} → {category.name}")
+                type_ids.append(await db.create_type(guild.id, **values))
+                created.append(spec["name"])
+        if created:
+            report.append("Types créés : " + ", ".join(created))
+        if updated:
+            report.append("Types mis à jour : " + ", ".join(updated))
+        if mapping:
+            report.append("Catégories Discord reprises : " + " ; ".join(mapping))
+    else:   # the panel can still list the types that already exist
+        type_ids = [existing[t["name"].casefold()]["id"] for t in preset.get("types", []) if t["name"].casefold() in existing]
 
     # ---- panel (the existing one is updated, never duplicated)
     spec = preset.get("panel")
-    if spec:
+    if spec and "panel" in parts:
         values = {k: spec[k] for k in PANEL_FIELDS if k in spec}
         panels = await db.get_panels(guild.id)
         if panels:
@@ -171,36 +187,39 @@ async def apply_preset(bot: "TicketBot", guild: discord.Guild, preset: dict) -> 
             report.append(f"Panel #{pid} créé (à publier depuis le dashboard : Panels)")
 
     # ---- tags
-    for tag in preset.get("tags", []):
-        await db.set_tag(guild.id, tag["name"], tag["content"])
-    if preset.get("tags"):
-        report.append(f"Tags : {len(preset['tags'])} ajoutés ou mis à jour")
+    if "tags" in parts:
+        for tag in preset.get("tags", []):
+            await db.set_tag(guild.id, tag["name"], tag["content"])
+        if preset.get("tags"):
+            report.append(f"Tags : {len(preset['tags'])} ajoutés ou mis à jour")
 
-    try:
-        await bot.tickets.refresh_panels(guild.id)
-    except Exception:  # noqa: BLE001 - the data is saved; the panel can be republished by hand
-        log.exception("Actualisation des panels impossible")
+    if parts & {"settings", "types", "panel"}:
+        try:
+            await bot.tickets.refresh_panels(guild.id)
+        except Exception:  # noqa: BLE001 - the data is saved; the panel can be republished by hand
+            log.exception("Actualisation des panels impossible")
 
-    await db.log(guild.id, "preset", None, None, name)
+    await db.log(guild.id, "preset", None, None, f"{name}: {','.join(sorted(parts))}")
 
     # ---- what is left to the owner
-    todo = []
-    if not settings["staff_role_ids"]:
-        todo.append("rôles staff")
-    if not settings["admin_role_ids"]:
-        todo.append("rôles admin")
-    if not settings["log_channel_id"]:
-        todo.append("salon de logs")
-    if not settings["archive_category_ids"]:
-        todo.append("catégorie d'archives")
-    nocat = [t["name"] for t in await db.get_types(guild.id) if not t["discord_category_ids"]]
-    if nocat:   # the bot then creates a category by itself at the first ticket
-        report.extend(notes)
-        report.append("Types sans catégorie Discord (le bot en créera une au premier ticket) : " + ", ".join(nocat))
-    elif notes:
-        report.extend(n for n in notes if "archives" in n)
-    if todo:
-        report.append("À régler dans Paramètres : " + ", ".join(todo))
+    if "settings" in parts or "types" in parts:
+        todo = []
+        if not settings["staff_role_ids"]:
+            todo.append("rôles staff")
+        if not settings["admin_role_ids"]:
+            todo.append("rôles admin")
+        if not settings["log_channel_id"]:
+            todo.append("salon de logs")
+        if not settings["archive_category_ids"]:
+            todo.append("catégorie d'archives")
+        nocat = [t["name"] for t in await db.get_types(guild.id) if not t["discord_category_ids"]]
+        if nocat:   # the bot then creates a category by itself at the first ticket
+            report.extend(notes)
+            report.append("Types sans catégorie Discord (le bot en créera une au premier ticket) : " + ", ".join(nocat))
+        elif notes:
+            report.extend(n for n in notes if "archives" in n)
+        if todo:
+            report.append("À régler dans Paramètres : " + ", ".join(todo))
     return report
 
 
@@ -213,7 +232,8 @@ async def apply_pending(bot: "TicketBot") -> None:
         with open(path, encoding="utf-8") as f:
             parts = f.read().split()
         name = parts[0] if parts else ""
-        guild_id = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else None
+        guild_id = next((int(x) for x in parts[1:] if x.isdigit()), None)
+        only = {x for x in parts[1:] if x in ALL_PARTS} or None
         preset = load_preset(name)
         guilds = [bot.get_guild(guild_id)] if guild_id else list(bot.guilds)
         if not preset:
@@ -221,7 +241,7 @@ async def apply_pending(bot: "TicketBot") -> None:
         if len(guilds) != 1 or guilds[0] is None:
             raise ValueError("le bot doit être sur un seul serveur, ou l'ID du serveur doit figurer dans le fichier")
         log.info("Application du préréglage « %s » sur %s…", name, guilds[0].name)
-        for line in await apply_preset(bot, guilds[0], preset):
+        for line in await apply_preset(bot, guilds[0], preset, only):
             log.info("[préréglage] %s", line)
         os.replace(path, path + ".done")
         log.info("Préréglage « %s » appliqué.", name)

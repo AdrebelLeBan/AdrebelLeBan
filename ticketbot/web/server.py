@@ -730,10 +730,14 @@ async def blacklist_action(request, guild):
 
 # =================================================================== presets
 
+PART_LABELS = {"settings": "Réglages", "messages": "Messages", "types": "Types de tickets",
+               "panel": "Panel", "tags": "Réponses (tags)"}
+
+
 @routes.get("/g/{gid}/presets")
 @guild_page("admin")
 async def presets_page(request, guild):
-    return await render("presets.html", request, {"presets": presets_mod.list_presets(), "report": None})
+    return await render("presets.html", request, {"presets": presets_mod.list_presets(), "report": None, "part_labels": PART_LABELS})
 
 
 @routes.post("/g/{gid}/presets")
@@ -743,9 +747,12 @@ async def presets_apply(request, guild):
     preset = presets_mod.load_preset(form_str(data, "preset", 40))
     if not preset:
         raise redirect(f"/g/{guild.id}/presets", "Préréglage introuvable.", error=True)
-    report = await presets_mod.apply_preset(bot_of(request), guild, preset)
+    parts = [x for x in data.getall("parts", []) if x in presets_mod.ALL_PARTS]
+    if not parts:
+        raise redirect(f"/g/{guild.id}/presets", "Coche au moins une partie à appliquer.", error=True)
+    report = await presets_mod.apply_preset(bot_of(request), guild, preset, parts)
     await bot_of(request).db.log(guild.id, "web_preset", request["user"]["user_id"], None, preset["meta"]["name"])
-    return await render("presets.html", request, {"presets": presets_mod.list_presets(), "report": report})
+    return await render("presets.html", request, {"presets": presets_mod.list_presets(), "report": report, "part_labels": PART_LABELS})
 
 
 # =================================================================== bot status (global, bot owners only)

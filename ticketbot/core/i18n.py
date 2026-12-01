@@ -98,6 +98,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "tr_opened": "Ouvert le", "tr_closed": "Fermé le", "tr_messages": "messages",
         "tr_generated": "Transcription générée automatiquement",
         "auto_translation": "Traduction automatique",
+        "permanent": "Définitive",
     },
     # ------------------------------------------------------------------ ENGLISH
     "en": {
@@ -149,6 +150,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "tr_opened": "Opened on", "tr_closed": "Closed on", "tr_messages": "messages",
         "tr_generated": "Automatically generated transcript",
         "auto_translation": "Automatic translation",
+        "permanent": "Permanent",
     },
     # ------------------------------------------------------------------ ESPAÑOL
     "es": {
@@ -200,6 +202,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "tr_opened": "Abierto el", "tr_closed": "Cerrado el", "tr_messages": "mensajes",
         "tr_generated": "Transcripción generada automáticamente",
         "auto_translation": "Traducción automática",
+        "permanent": "Permanente",
     },
     # ------------------------------------------------------------------ DEUTSCH
     "de": {
@@ -251,6 +254,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "tr_opened": "Eröffnet am", "tr_closed": "Geschlossen am", "tr_messages": "Nachrichten",
         "tr_generated": "Automatisch erstelltes Protokoll",
         "auto_translation": "Automatische Übersetzung",
+        "permanent": "Dauerhaft",
     },
     # ------------------------------------------------------------------ ITALIANO
     "it": {
@@ -302,6 +306,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "tr_opened": "Aperto il", "tr_closed": "Chiuso il", "tr_messages": "messaggi",
         "tr_generated": "Trascrizione generata automaticamente",
         "auto_translation": "Traduzione automatica",
+        "permanent": "Permanente",
     },
     # ------------------------------------------------------------------ PORTUGUÊS
     "pt": {
@@ -353,6 +358,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "tr_opened": "Aberto em", "tr_closed": "Fechado em", "tr_messages": "mensagens",
         "tr_generated": "Transcrição gerada automaticamente",
         "auto_translation": "Tradução automática",
+        "permanent": "Permanente",
     },
 }
 

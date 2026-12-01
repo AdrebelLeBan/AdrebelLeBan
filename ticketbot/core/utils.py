@@ -45,8 +45,9 @@ def ts(unix: int | None, style: str = "f") -> str:
     return f"<t:{int(unix)}:{style}>" if unix else "—"
 
 
-def expires_text(expires_at: int | None) -> str:
-    return "Définitive" if expires_at is None else f"{ts(expires_at, 'F')} ({ts(expires_at, 'R')})"
+def expires_text(expires_at: int | None, permanent: str = "Définitive") -> str:
+    """`permanent` = the word for « no end date », in the language of whoever reads it."""
+    return permanent if expires_at is None else f"{ts(expires_at, 'F')} ({ts(expires_at, 'R')})"
 
 
 def parse_color(value: str | None, fallback: int = 0x5865F2) -> int:

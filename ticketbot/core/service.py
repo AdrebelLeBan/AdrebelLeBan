@@ -204,7 +204,7 @@ class TicketService:
         entry = await self.db.get_active_blacklist(member.guild.id, member.id)
         if entry:
             return i18n.t(settings, lang, "blacklisted", reason=entry["reason"],
-                          expires=expires_text(entry["expires_at"]))
+                          expires=expires_text(entry["expires_at"], i18n.t(settings, lang, "permanent")))
         required = set(map(int, ttype.get("required_role_ids", [])))
         if required and not any(r.id in required for r in member.roles):
             return i18n.t(settings, lang, "missing_role")
@@ -571,7 +571,8 @@ class TicketService:
         if settings.get("dm_on_blacklist"):
             try:
                 await user.send(view=layouts.error(i18n.t(settings, None, "dm_blacklist", guild=guild.name,
-                                                       reason=reason, expires=expires_text(expires_at))))
+                                                       reason=reason, expires=expires_text(
+                                                           expires_at, i18n.t(settings, None, "permanent")))))
             except discord.HTTPException:
                 pass
         return {**entry, "_history": len(history)}
