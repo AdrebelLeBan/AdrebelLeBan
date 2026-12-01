@@ -71,7 +71,7 @@
   <div class="toggles">
     {{ toggle("ping_staff_on_open", s.ping_staff_on_open, "Mentionner les rôles « ping » à l'ouverture") }}
     {{ toggle("claim_lock", s.claim_lock, "Verrouiller après claim", "Les autres membres du staff peuvent lire mais plus écrire.") }}
-    {{ toggle("allow_member_closerequest", s.allow_member_closerequest, "Autoriser /closerequest", "Les membres ne peuvent jamais fermer : ils demandent, le staff valide.") }}
+    {{ toggle("closerequest_enabled", s.closerequest_enabled, "Proposition de fermeture (/closerequest)", "Le staff propose la fermeture ; c'est le membre qui a ouvert le ticket qui accepte ou refuse. Seul le staff peut fermer directement (/close).") }}
     {{ toggle("close_reason_required", s.close_reason_required, "Raison de fermeture obligatoire") }}
     {{ toggle("dm_transcript", s.dm_transcript, "Envoyer la transcription en MP au membre") }}
     {{ toggle("rating_enabled", s.rating_enabled, "Demander une note (1–5 ⭐) après fermeture") }}

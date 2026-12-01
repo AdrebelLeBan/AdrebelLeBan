@@ -48,6 +48,8 @@ class TicketButton(ui.DynamicItem[ui.Button], template=r"tkb:(?P<action>[a-z]+):
             return
         if self.action == "rate":
             await handler(interaction, self.target, self.arg or 0)
+        elif self.action in ("creqok", "creqno"):
+            await handler(interaction, self.target, self.arg)   # arg = the staff member who proposed
         elif self.action == "open":
             # arg = index of the language chosen on a translated panel (None = public panel)
             await handler(interaction, self.target, i18n.code_of(self.arg))

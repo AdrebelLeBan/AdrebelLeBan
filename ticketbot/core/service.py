@@ -745,9 +745,9 @@ class TicketService:
             i18n.t(settings, staff_lang, "modal_close_label"),
             bool(settings.get("close_reason_required")), done, i18n.t(settings, staff_lang, "modal_close_placeholder")))
 
-    async def run_close(self, interaction, ticket: dict, reason: Optional[str]):
+    async def run_close(self, interaction, ticket: dict, reason: Optional[str], closer=None):
         try:
-            await self.close_ticket(interaction.guild, ticket, interaction.user, reason)
+            await self.close_ticket(interaction.guild, ticket, closer or interaction.user, reason)
             await self.reply(interaction, layouts.ok("Ticket fermé et archivé."))
         except TicketError as exc:
             await self.reply(interaction, layouts.error(str(exc)))
@@ -756,50 +756,65 @@ class TicketService:
             await self.reply(interaction, layouts.error(f"Erreur Discord : {exc.text}"))
 
     async def button_close_request(self, interaction, ticket_id: int):
-        loaded = await self.load_by_id(interaction, ticket_id, "participant")
+        loaded = await self.load_by_id(interaction, ticket_id, None)
         if loaded:
-            await self.ask_close_request(interaction, loaded[0], loaded[1], loaded[2])
+            await self.ask_close_request(interaction, *loaded)
 
     async def ask_close_request(self, interaction, ticket, settings, ttype, reason: str | None = None,
                                 skip_modal: bool = False):
-        if not settings.get("allow_member_closerequest") and not is_staff(interaction.user, settings, ttype,
-                                                                           self.owners()):
+        """The STAFF proposes to close the ticket; only the member who opened it can accept or decline."""
+        if not is_staff(interaction.user, settings, ttype, self.owners()):
+            return await self.reply(interaction, layouts.error(self.tr(settings, ticket, "err_creq_staff_only")))
+        if not settings.get("closerequest_enabled", True):
             return await self.reply(interaction, layouts.error(self.tr(settings, ticket, "err_creq_disabled")))
 
         async def done(inter: discord.Interaction, why: Optional[str]):
             self.close_requests[ticket["id"]] = (inter.user.id, why)
-            text = self.tr(settings, ticket, "close_request", user=inter.user.mention,
-                           reason=why or self.tr(settings, ticket, "none"))
-            await inter.response.send_message(view=layouts.close_request_view(ticket, inter.user, text, settings))
+            text = self.tr(settings, ticket, "close_request", staff=inter.user.mention,
+                           user=f"<@{ticket['owner_id']}>", reason=why or self.tr(settings, ticket, "none"))
+            await inter.response.send_message(view=layouts.close_request_view(ticket, inter.user, text, settings),
+                                              allowed_mentions=discord.AllowedMentions(users=True))
             await self.db.log(inter.guild_id, "close_request", inter.user.id, ticket["id"], why)
 
         if skip_modal:
             await done(interaction, reason)
-        else:
+        else:   # the modal is read by the staff member: it follows their own Discord language
+            lang = i18n.resolve(settings, None, interaction.locale)
             await interaction.response.send_modal(ReasonModal(
-                self.tr(settings, ticket, "modal_creq_title"), self.tr(settings, ticket, "modal_creq_label"), False,
-                done, self.tr(settings, ticket, "modal_creq_placeholder")))
+                i18n.t(settings, lang, "modal_creq_title"), i18n.t(settings, lang, "modal_creq_label"), False,
+                done, i18n.t(settings, lang, "modal_creq_placeholder")))
 
-    async def button_close_request_accept(self, interaction, ticket_id: int):
-        loaded = await self.load_by_id(interaction, ticket_id, "staff")
+    async def _answer_close_request(self, interaction, ticket_id: int):
+        """Load the ticket and check that the person answering is the member who opened it."""
+        loaded = await self.load_by_id(interaction, ticket_id, None)
+        if not loaded:
+            return None
+        ticket, settings, _ = loaded
+        if interaction.user.id != ticket["owner_id"]:
+            await self.reply(interaction, layouts.error(self.tr(settings, ticket, "err_creq_owner_only")))
+            return None
+        return ticket, settings
+
+    async def button_close_request_accept(self, interaction, ticket_id: int, requester_id: int | None = None):
+        loaded = await self._answer_close_request(interaction, ticket_id)
         if not loaded:
             return
-        ticket, settings = loaded[0], loaded[1]
-        requester, why = self.close_requests.get(ticket_id, (None, None))
-        reason = self.tr(settings, ticket, "close_request_title") + (f" — <@{requester}>" if requester else "")
-        if why:
-            reason += f" : {why}"
+        ticket, settings = loaded
+        requester, why = self.close_requests.get(ticket_id, (requester_id, None))
+        closer = interaction.guild.get_member(requester) if requester else None   # closed « by » the staff who asked
         await interaction.response.edit_message(view=layouts.ok(
-            self.tr(settings, ticket, "close_validated", staff=interaction.user.mention)))
-        await self.run_close(interaction, ticket, reason)
+            self.tr(settings, ticket, "close_validated", user=interaction.user.mention)))
+        await self.run_close(interaction, ticket, why or self.tr(settings, ticket, "close_accepted_reason"), closer)
 
-    async def button_close_request_deny(self, interaction, ticket_id: int):
-        loaded = await self.load_by_id(interaction, ticket_id, "staff")
+    async def button_close_request_deny(self, interaction, ticket_id: int, requester_id: int | None = None):
+        loaded = await self._answer_close_request(interaction, ticket_id)
         if not loaded:
             return
+        ticket, settings = loaded
         self.close_requests.pop(ticket_id, None)
-        text = self.tr(loaded[1], loaded[0], "close_request_denied", staff=interaction.user.mention)
-        await interaction.response.edit_message(view=layouts.error(text))
+        await self.db.log(interaction.guild_id, "close_request_denied", interaction.user.id, ticket_id)
+        await interaction.response.edit_message(view=layouts.error(
+            self.tr(settings, ticket, "close_request_denied", user=interaction.user.mention)))
 
     async def button_reopen(self, interaction, ticket_id: int):
         loaded = await self.load_by_id(interaction, ticket_id, "admin", status="closed")

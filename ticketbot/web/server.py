@@ -337,7 +337,7 @@ async def settings_page(request, guild):
 
 
 BOOL_SETTINGS = ("close_reason_required", "dm_transcript", "dm_on_blacklist", "claim_lock",
-                 "allow_member_closerequest", "ping_staff_on_open", "rating_enabled",
+                 "closerequest_enabled", "ping_staff_on_open", "rating_enabled",
                  "auto_detect_language", "language_selector", "translation_enabled",
                  "translate_member_to_staff", "translate_staff_to_member", "translation_only_if_different")
 

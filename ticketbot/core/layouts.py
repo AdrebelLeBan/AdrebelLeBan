@@ -198,7 +198,7 @@ def ticket_view(ticket: dict, ttype: dict | None, owner: discord.abc.User | None
     else:
         row.add_item(_button("claim", tid, tr("btn_claim"), discord.ButtonStyle.success, "🙋"))
     row.add_item(_button("close", tid, tr("btn_close"), discord.ButtonStyle.danger, "🔒"))
-    if settings.get("allow_member_closerequest", True):
+    if settings.get("closerequest_enabled", True):
         row.add_item(_button("creq", tid, tr("btn_close_request"), discord.ButtonStyle.secondary, "📨"))
     if roblox.get("status"):
         row.add_item(_button("rblx", tid, tr("btn_roblox"), discord.ButtonStyle.secondary, "🔄"))
@@ -213,15 +213,18 @@ def ticket_view(ticket: dict, ttype: dict | None, owner: discord.abc.User | None
 
 
 def close_request_view(ticket: dict, requester: discord.abc.User, text: str, settings: dict) -> ui.LayoutView:
+    """The staff member `requester` proposes to close; the buttons carry its id (they survive a restart)."""
     lang = ticket.get("language")
     tid = ticket["id"]
     container = ui.Container(
         ui.TextDisplay(f"### 📨 {i18n.t(settings, lang, 'close_request_title')}\n{text}"),
         ui.ActionRow(
-            _button("creqok", tid, i18n.t(settings, lang, "btn_accept_close"), discord.ButtonStyle.danger, "🔒"),
-            _button("creqno", tid, i18n.t(settings, lang, "btn_deny_close"), discord.ButtonStyle.secondary, "✖️"),
+            _button("creqok", tid, i18n.t(settings, lang, "btn_accept_close"), discord.ButtonStyle.danger, "🔒",
+                    arg=requester.id),
+            _button("creqno", tid, i18n.t(settings, lang, "btn_deny_close"), discord.ButtonStyle.secondary, "✖️",
+                    arg=requester.id),
         ),
-        ui.TextDisplay(f"-# {i18n.t(settings, lang, 'close_request_footer', user=str(requester))}"),
+        ui.TextDisplay(f"-# {i18n.t(settings, lang, 'close_request_footer', staff=str(requester))}"),
         accent_colour=COLOR_WARN,
     )
     return _view(container)

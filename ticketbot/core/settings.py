@@ -45,7 +45,7 @@ DEFAULT_SETTINGS: dict = {
     "dm_transcript": True,
     "dm_on_blacklist": True,
     "claim_lock": False,           # after a claim, other staff can read but not write
-    "allow_member_closerequest": True,
+    "closerequest_enabled": True,     # /closerequest: the staff proposes, the member who opened the ticket answers
     "ping_staff_on_open": True,
     "rating_enabled": True,
     "inactivity_hours": 0,         # 0 = disabled. Warning after N hours without message
@@ -61,6 +61,8 @@ def merge_settings(stored: dict | None) -> dict:
     if not stored:
         return result
     stored = dict(stored)
+    if "allow_member_closerequest" in stored:   # renamed when the flow was reversed (staff proposes, member answers)
+        stored.setdefault("closerequest_enabled", stored["allow_member_closerequest"])
     # v1 -> v2: the old single-language "messages" were French
     legacy = stored.pop("messages", None)
     if isinstance(legacy, dict) and "messages_i18n" not in stored:

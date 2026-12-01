@@ -12,7 +12,7 @@ Toute la configuration se fait depuis une **interface web** (connexion Discord O
 | **Répartition en catégories** | Chaque type a **ses propres catégories Discord**. Plusieurs catégories par type = débordement automatique quand l'une atteint 50 salons ; si toutes sont pleines, une nouvelle catégorie est créée et enregistrée |
 | **Panels** | Boutons (jusqu'à 25) ou menu déroulant, titre, description markdown, image, miniature, couleur, pied de page. **Aperçu en direct** dans le dashboard, publication et mise à jour en un clic |
 | **Claim** | Bouton et `/claim`, `/unclaim`, `/ticket transfer`. Option « verrouiller après claim » : les autres membres du staff lisent mais n'écrivent plus |
-| **Fermeture** | **Seul le staff peut fermer.** Les membres passent par `/closerequest` (ou le bouton) et le staff valide ou refuse. Raison optionnelle ou obligatoire (réglable) |
+| **Fermeture** | **Seul le staff peut fermer** (`/close`). Pour fermer avec l'accord du membre, le staff fait `/closerequest` (ou le bouton **Proposer la fermeture**) : **le membre qui a ouvert le ticket** accepte ou refuse avec deux boutons, et personne d'autre ne peut répondre à sa place. Raison optionnelle ou obligatoire (réglable) |
 | **Transcription** | HTML autonome au style Discord (images de moins de 1,5 Mo intégrées en base64, donc elle reste lisible même si le CDN expire). **Envoyée automatiquement en MP** au membre, copiée dans un salon dédié, consultable sur le dashboard |
 | **Archives** | Le salon fermé est **déplacé dans une catégorie d'archives visible uniquement par les admins** (permissions écrasées), puis renommé `ferme-0001`. Plusieurs catégories d'archives sont gérées en débordement |
 | **Réouverture** | Bouton « Réouvrir » dans l'archive et `/reopen`, **réservés aux admins**. Le salon reprend sa catégorie et ses permissions d'origine |
@@ -30,7 +30,7 @@ Toute la configuration se fait depuis une **interface web** (connexion Discord O
 ### Niveaux d'accès
 - **Admin** : permission Administrateur, *Gérer le serveur* ou un rôle « admin » configuré. A accès à tout : archives, réouverture, suppression, configuration web.
 - **Staff** : rôles staff globaux ou propres à un type. Claim, fermeture, blacklist, onglets Tickets et Blacklist du dashboard.
-- **Membre** : ouvre des tickets et demande leur fermeture (`/closerequest`), mais ne peut **jamais** les fermer lui-même.
+- **Membre** : ouvre des tickets et **répond** aux propositions de fermeture du staff (accepter ou refuser). Il ne peut **jamais** fermer un ticket de lui-même : s'il a terminé, il prévient le staff dans le salon.
 
 ## 🚀 Installation
 
@@ -94,7 +94,7 @@ Pour l'activer : **Dashboard › Paramètres › Langues**. Coche les langues pr
 - Si le membre clique directement sur le panel public, la langue de son client Discord est détectée automatiquement (désactivable).
 
 **Ce qui est traduit**
-- Tout ce que voit le membre dans son ticket : formulaire, accueil, boutons Claim/Fermer/Demander la fermeture, priorité, notifications, demande de fermeture, avertissement d'inactivité, réouverture.
+- Tout ce que voit le membre dans son ticket : formulaire, accueil, boutons Claim/Fermer/Proposer la fermeture, priorité, notifications, demande de fermeture, avertissement d'inactivité, réouverture.
 - Les messages privés et la transcription envoyés à la fermeture.
 - Le modal de fermeture du staff suit la langue Discord du membre du staff.
 - Les logs, les archives et la blacklist restent dans la langue du staff.
@@ -139,7 +139,7 @@ Ensuite, chaque serveur active et règle la traduction dans **Dashboard › Para
 |---|---|---|
 | `/claim` · `/unclaim` | Staff | Prendre en charge un ticket ou le libérer |
 | `/close [raison]` | Staff | Fermer, transcrire, envoyer en MP et archiver |
-| `/closerequest [raison]` | Membre et staff | Demander la fermeture (le staff valide) |
+| `/closerequest [raison]` | Staff | Proposer au membre de fermer le ticket (il accepte ou refuse) |
 | `/reopen` | Admin | Réouvrir un ticket archivé |
 | `/ticket add·remove·rename·transfer·priority·move·info` | Staff | Gestion du ticket courant |
 | `/ticket language <langue>` | Staff | Changer la langue du ticket (messages et staff de langue) |

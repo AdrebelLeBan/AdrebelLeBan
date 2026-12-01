@@ -55,11 +55,11 @@ class Tickets(commands.Cog):
         await interaction.response.defer(ephemeral=True, thinking=True)
         await self.s.run_close(interaction, ticket, raison)
 
-    @app_commands.command(name="closerequest", description="Demander la fermeture de ce ticket au staff")
-    @app_commands.describe(raison="Pourquoi souhaites-tu fermer ce ticket ?")
+    @app_commands.command(name="closerequest", description="Proposer au membre de fermer ce ticket (staff)")
+    @app_commands.describe(raison="Raison affichée au membre, qui accepte ou refuse")
     @app_commands.guild_only()
     async def closerequest(self, interaction: discord.Interaction, raison: Optional[str] = None):
-        loaded = await self.s.load_by_channel(interaction, "participant")
+        loaded = await self.s.load_by_channel(interaction, None)
         if loaded:
             await self.s.ask_close_request(interaction, *loaded, reason=raison, skip_modal=True)
 
