@@ -7,7 +7,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from . import diagnostics, layouts, notices, presence, presets
+from . import bio, diagnostics, layouts, notices, presence, presets
 from .config import config
 from .database import Database
 from .interactions import PanelSelect, TicketButton
@@ -84,6 +84,7 @@ class TicketBot(commands.Bot):
             self._preset_checked = True
             await presets.apply_pending(self)
             await diagnostics.run_pending(self)
+            await bio.run_pending(self)
             for job in (notices.run_pending, notices.run_pending_dm, notices.run_pending_open, notices.run_pending_old72):   # slow (one message per second or less): in the background
                 task = asyncio.create_task(job(self))
                 self._background.add(task)
