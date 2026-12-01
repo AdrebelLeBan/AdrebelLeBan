@@ -107,6 +107,19 @@ def form_ids(data, key: str) -> list[int]:
     return [int(v) for v in data.getall(key, []) if str(v).isdigit()]
 
 
+def form_id(data, key: str, guild: discord.Guild | None = None) -> int | None:
+    """Exact Discord snowflake from a form field (never through float / a clamp: IDs are ~1.4e18).
+
+    With `guild`, the ID must be a channel of that guild, so a forged form cannot point to another server."""
+    value = str(data.get(key) or "").strip()
+    if not value.isdigit() or len(value) > 20:
+        return None
+    snowflake = int(value)
+    if guild is not None and guild.get_channel(snowflake) is None:
+        return None
+    return snowflake
+
+
 def form_int(data, key: str, default: int = 0, lo: int = 0, hi: int = 10 ** 9) -> int:
     try:
         return max(lo, min(hi, int(float(data.get(key, default) or default))))
@@ -339,8 +352,8 @@ async def settings_save(request, guild):
         "staff_role_ids": form_ids(data, "staff_role_ids"),
         "admin_role_ids": form_ids(data, "admin_role_ids"),
         "archive_category_ids": form_ids(data, "archive_category_ids"),
-        "log_channel_id": form_int(data, "log_channel_id") or None,
-        "transcript_channel_id": form_int(data, "transcript_channel_id") or None,
+        "log_channel_id": form_id(data, "log_channel_id", guild),
+        "transcript_channel_id": form_id(data, "transcript_channel_id", guild),
         "max_open_tickets": form_int(data, "max_open_tickets", 1, 0, 50),
         "channel_name_template": form_str(data, "channel_name_template", 90) or DEFAULT_SETTINGS["channel_name_template"],
         "closed_name_template": form_str(data, "closed_name_template", 90) or DEFAULT_SETTINGS["closed_name_template"],
@@ -563,10 +576,14 @@ async def panel_save(request, guild):
     for key in ("image_url", "thumbnail_url"):
         if values[key] and not values[key].startswith(("https://", "http://")):
             values[key] = None
-    channel_id = form_int(data, "channel_id") or None
+    channel_id = form_id(data, "channel_id", guild)
     if pid == "new":
         pid = str(await bot.db.create_panel(guild.id, channel_id=channel_id, **values))
     else:
+        # An unpublished panel remembers the chosen channel on a plain save. A published panel only moves
+        # when it is re-published (the old message has to be deleted from the old channel).
+        if not panel["message_id"] and channel_id:
+            values["channel_id"] = channel_id
         await bot.db.update_panel(int(pid), **values)
     if data.get("action") == "publish":
         if not channel_id:
@@ -581,7 +598,14 @@ async def panel_save(request, guild):
             await bot.tickets.publish_panel(int(pid))
         except (TicketError, discord.HTTPException):
             pass
+    if channel_id and panel_channel_changed(data, guild, pid, channel_id, await bot.db.get_panel(int(pid))):
+        raise redirect(f"/g/{guild.id}/panels/{pid}",
+                       "Panel enregistré ✔ — pour le déplacer dans ce salon, utilise « Enregistrer & publier ».")
     raise redirect(f"/g/{guild.id}/panels/{pid}", "Panel enregistré ✔")
+
+
+def panel_channel_changed(data, guild, pid, channel_id: int, panel: dict | None) -> bool:
+    return bool(panel and panel["message_id"] and panel["channel_id"] != channel_id)
 
 
 # =================================================================== tickets
