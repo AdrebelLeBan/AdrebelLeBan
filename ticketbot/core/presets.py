@@ -71,11 +71,22 @@ def _norm(text: str) -> str:
     return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().casefold()
 
 
+def _words(text: str) -> str:
+    """'🎫 Ticket・Travaux' -> 'ticket travaux' (emojis and punctuation dropped)."""
+    return re.sub(r"[^a-z0-9]+", " ", _norm(text)).strip()
+
+
+def category_named(guild: discord.Guild, wanted: str) -> Optional[discord.CategoryChannel]:
+    """The server's category whose name is exactly `wanted` (ignoring case, emojis, accents). Unique matches only."""
+    found = [c for c in guild.categories if _words(c.name) == _words(wanted)]
+    return found[0] if len(found) == 1 else None
+
+
 def detect_categories(guild: discord.Guild) -> tuple[Optional[discord.CategoryChannel],
                                                    Optional[discord.CategoryChannel], list[str]]:
     """Find the server's own ticket / archive categories by name. Only an unambiguous match is used."""
     notes: list[str] = []
-    archive = [c for c in guild.categories if any(w in _norm(c.name) for w in ("archiv", "ferme", "closed"))]
+    archive = [c for c in guild.categories if any(w in _norm(c.name) for w in ("archiv", "ferme", "clos"))]
     tickets = [c for c in guild.categories if "ticket" in _norm(c.name) and c not in archive
                and not any(w in _norm(c.name) for w in ("log", "transcript"))]
 
@@ -116,28 +127,33 @@ async def apply_preset(bot: "TicketBot", guild: discord.Guild, preset: dict) -> 
     # ---- ticket types (matched by name)
     existing = {t["name"].casefold(): t for t in await db.get_types(guild.id)}
     type_ids: list[int] = []
-    created, updated = [], []
+    created, updated, mapping = [], [], []
     for position, spec in enumerate(preset.get("types", [])):
         values = {k: spec[k] for k in TYPE_FIELDS if k in spec}
         values.update(position=position, enabled=1)
+        # the server's own category for this type: by the exact name the preset expects, else the only « ticket » one
+        category = category_named(guild, spec["category"]) if spec.get("category") else None
+        category = category or ticket_cat
         current = existing.get(spec["name"].casefold())
         if current:
-            if ticket_cat and not current["discord_category_ids"]:
-                values["discord_category_ids"] = [ticket_cat.id]
+            if category and not current["discord_category_ids"]:
+                values["discord_category_ids"] = [category.id]
+                mapping.append(f"{spec['name']} → {category.name}")
             await db.update_type(current["id"], **values)
             type_ids.append(current["id"])
             updated.append(spec["name"])
         else:
-            if ticket_cat:
-                values["discord_category_ids"] = [ticket_cat.id]
+            if category:
+                values["discord_category_ids"] = [category.id]
+                mapping.append(f"{spec['name']} → {category.name}")
             type_ids.append(await db.create_type(guild.id, **values))
             created.append(spec["name"])
     if created:
         report.append("Types créés : " + ", ".join(created))
     if updated:
         report.append("Types mis à jour : " + ", ".join(updated))
-    if ticket_cat:
-        report.append(f"Catégorie des tickets : « {ticket_cat.name} » (détectée, pour les types qui n'en avaient pas)")
+    if mapping:
+        report.append("Catégories Discord reprises : " + " ; ".join(mapping))
 
     # ---- panel (the existing one is updated, never duplicated)
     spec = preset.get("panel")
@@ -177,7 +193,12 @@ async def apply_preset(bot: "TicketBot", guild: discord.Guild, preset: dict) -> 
         todo.append("salon de logs")
     if not settings["archive_category_ids"]:
         todo.append("catégorie d'archives")
-    report.extend(notes)
+    nocat = [t["name"] for t in await db.get_types(guild.id) if not t["discord_category_ids"]]
+    if nocat:   # the bot then creates a category by itself at the first ticket
+        report.extend(notes)
+        report.append("Types sans catégorie Discord (le bot en créera une au premier ticket) : " + ", ".join(nocat))
+    elif notes:
+        report.extend(n for n in notes if "archives" in n)
     if todo:
         report.append("À régler dans Paramètres : " + ", ".join(todo))
     return report

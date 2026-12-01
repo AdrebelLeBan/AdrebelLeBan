@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Malheur — création UGC Roblox (FR + EN)",
-    "description": "5 types de tickets (commande UGC, recrutement, support, partenariat, signalement) avec leurs formulaires, le panel, 16 réponses rapides FR/EN et les réglages (français par défaut, traduction anglaise et automatique)."
+    "description": "6 types de tickets (commande UGC, recrutement, support, suggestion, partenariat, signalement) avec leurs formulaires, le panel, 16 réponses rapides FR/EN et les réglages (français par défaut, traduction anglaise et automatique). Les catégories Discord « Ticket », « Ticket Travaux », « Ticket Autre », « Ticket Suggestion » sont reprises si elles existent."
   },
   "settings": {
     "languages": [
@@ -107,7 +107,8 @@
             }
           ]
         }
-      }
+      },
+      "category": "ticket travaux"
     },
     {
       "name": "Recrutement",
@@ -181,7 +182,8 @@
             }
           ]
         }
-      }
+      },
+      "category": "ticket autre"
     },
     {
       "name": "Support",
@@ -219,6 +221,60 @@
             {
               "label": "Describe your problem",
               "placeholder": "The more precise you are, the faster we go 👀"
+            }
+          ]
+        }
+      },
+      "category": "ticket"
+    },
+    {
+      "name": "Suggestion",
+      "emoji": "💡",
+      "button_style": "secondary",
+      "color": "#eab308",
+      "category": "ticket suggestion",
+      "description": "Proposer une idée pour le serveur ou l'équipe",
+      "welcome_message": "Salut {user} 👋\nMerci pour ton idée 💡 L'équipe va la lire et te répondre ici. Plus elle est détaillée, plus elle a de chances d'être retenue !",
+      "questions": [
+        {
+          "label": "Titre de ta suggestion",
+          "placeholder": "Résume ton idée en une phrase",
+          "style": "short",
+          "required": true,
+          "max_length": 100
+        },
+        {
+          "label": "Détaille ton idée",
+          "placeholder": "Explique comment ça marcherait",
+          "style": "paragraph",
+          "required": true,
+          "max_length": 1000
+        },
+        {
+          "label": "Pourquoi c'est utile ?",
+          "placeholder": "Ce que ça apporterait au serveur",
+          "style": "paragraph",
+          "required": false,
+          "max_length": 500
+        }
+      ],
+      "translations": {
+        "en": {
+          "name": "Suggestion",
+          "description": "Propose an idea for the server or the team",
+          "welcome_message": "Hey {user} 👋\nThanks for your idea 💡 The team will read it and answer you here. The more detailed it is, the better its chances!",
+          "questions": [
+            {
+              "label": "Your suggestion's title",
+              "placeholder": "Sum up your idea in one sentence"
+            },
+            {
+              "label": "Detail your idea",
+              "placeholder": "Explain how it would work"
+            },
+            {
+              "label": "Why is it useful?",
+              "placeholder": "What it would bring to the server"
             }
           ]
         }
@@ -274,7 +330,8 @@
             }
           ]
         }
-      }
+      },
+      "category": "ticket autre"
     },
     {
       "name": "Signalement",
@@ -326,7 +383,8 @@
             }
           ]
         }
-      }
+      },
+      "category": "ticket autre"
     }
   ],
   "panel": {
