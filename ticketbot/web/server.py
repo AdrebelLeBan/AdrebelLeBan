@@ -732,7 +732,7 @@ async def blacklist_action(request, guild):
 # =================================================================== presets
 
 PART_LABELS = {"settings": "Réglages", "messages": "Messages", "types": "Types de tickets",
-               "panel": "Panel", "tags": "Réponses (tags)"}
+               "panel": "Panel", "tags": "Réponses (tags)", "roblox": "Groupe Roblox"}
 
 
 @routes.get("/g/{gid}/presets")

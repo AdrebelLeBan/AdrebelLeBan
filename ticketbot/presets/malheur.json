@@ -70,6 +70,9 @@
       "rating_thanks": "Thanks for your feedback! ⭐ {rating}/5"
     }
   },
+  "roblox": {
+    "group_id": 35144309
+  },
   "types": [
     {
       "name": "Commande UGC",

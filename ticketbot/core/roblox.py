@@ -100,17 +100,28 @@ class RobloxClient:
                 last = resp.status
         raise aiohttp.ClientError(f"groups API HTTP {last}")
 
-    async def _group_name(self, group_id: int) -> Optional[str]:
-        key = ("group", group_id)
+    async def group_info(self, group_id: int) -> Optional[dict]:
+        """{'id', 'name', 'memberCount'} or None (unknown group, or Roblox unreachable)."""
+        key = ("group", int(group_id))
         cached = self._cached(key, GROUP_INFO_TTL, False)
         if cached is not None:
             return cached or None
         try:
-            async with self._session().get(self.GROUP_URL.format(gid=group_id)) as resp:
-                name = (await resp.json()).get("name") if resp.status == 200 else None
-        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+            async with self._session().get(self.GROUP_URL.format(gid=int(group_id))) as resp:
+                if resp.status in (400, 404):   # definitely no such group: remember it
+                    self._store(key, {})
+                    return None
+                if resp.status != 200:          # rate limit / outage: do not cache
+                    return None
+                data = await resp.json()
+            info = {"id": int(data["id"]), "name": data.get("name") or "", "memberCount": data.get("memberCount")}
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, KeyError, TypeError):
             return None
-        return self._store(key, name or "") or None
+        return self._store(key, info)
+
+    async def _group_name(self, group_id: int) -> Optional[str]:
+        info = await self.group_info(group_id)
+        return (info or {}).get("name") or None
 
     # ------------------------------------------------------------------ public
     async def check(self, username: str, group_id: int, force: bool = False, user_id: int | None = None) -> dict:

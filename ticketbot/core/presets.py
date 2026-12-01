@@ -99,7 +99,7 @@ def detect_categories(guild: discord.Guild) -> tuple[Optional[discord.CategoryCh
     return pick(tickets, "de tickets"), pick(archive, "d'archives"), notes
 
 
-ALL_PARTS = ("settings", "messages", "types", "panel", "tags")
+ALL_PARTS = ("settings", "messages", "roblox", "types", "panel", "tags")
 
 
 async def apply_preset(bot: "TicketBot", guild: discord.Guild, preset: dict,
@@ -122,6 +122,15 @@ async def apply_preset(bot: "TicketBot", guild: discord.Guild, preset: dict,
         if archive_cat and not settings.get("archive_category_ids"):
             settings["archive_category_ids"] = [archive_cat.id]
             report.append(f"Catégorie d'archives : « {archive_cat.name} » (détectée)")
+    if "roblox" in parts and (preset.get("roblox") or {}).get("group_id"):
+        group_id = int(preset["roblox"]["group_id"])
+        info = await bot.roblox.group_info(group_id)   # only stored when Roblox confirms the group exists
+        if info:
+            settings["roblox_group_id"] = group_id
+            members = f", {info['memberCount']} membres" if info.get("memberCount") is not None else ""
+            report.append(f"Groupe Roblox : « {info['name']} » (ID {group_id}{members}) — vérification des pseudos activée")
+        else:
+            report.append(f"Groupe Roblox {group_id} : introuvable chez Roblox (ID incorrect ou Roblox injoignable) — non appliqué")
     if "messages" in parts and preset.get("messages"):
         count = 0
         for lang, texts in preset["messages"].items():
@@ -130,7 +139,7 @@ async def apply_preset(bot: "TicketBot", guild: discord.Guild, preset: dict,
             settings.setdefault("messages_i18n", {})[lang] = merged
             count += len(texts)
         report.append(f"Messages : {count} textes remplis ({', '.join(l.upper() for l in preset['messages'])})")
-    if parts & {"settings", "messages"}:
+    if parts & {"settings", "messages", "roblox"}:
         await db.save_settings(guild.id, settings)
     settings = await db.get_settings(guild.id)
     if "settings" in parts:
