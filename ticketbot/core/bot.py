@@ -87,6 +87,7 @@ class TicketBot(commands.Bot):
             await diagnostics.run_pending(self)
             await bio.run_pending(self)
             await emojis.run_pending(self)
+            await emojis.run_set_type_emojis(self)
             await renamer.run_pending(self)
             for job in (notices.run_pending, notices.run_pending_dm, notices.run_pending_open, notices.run_pending_old72):   # slow (one message per second or less): in the background
                 task = asyncio.create_task(job(self))

@@ -9,6 +9,7 @@ import asyncio
 import logging
 import os
 import re
+import shlex
 from typing import TYPE_CHECKING
 
 import aiohttp
@@ -50,12 +51,40 @@ CATALOG = {
 MARKUP: dict[str, str] = {}          # name -> "<:name:id>" for the emojis present on the bot
 _TOKEN = re.compile(r":(fev_[a-z0-9_]{1,28}):")
 
+# Standard emojis the bot writes itself -> the matching custom one (used only once it is imported on the bot).
+UNICODE_MAP = {
+    "🎫": "fev_ticket", "✅": "fev_check", "❌": "fev_cross", "✖️": "fev_cross", "⛔": "fev_ban", "🚫": "fev_ban",
+    "🔒": "fev_shield", "🔓": "fev_refresh", "⚠️": "fev_important", "📄": "fev_download", "📁": "fev_channel",
+    "⏰": "fev_calendar", "🙋": "fev_user", "⭐": "fev_star", "🗑️": "fev_delete", "📨": "fev_bell", "🔄": "fev_refresh",
+    "🌐": "fev_link", "⚙️": "fev_edit", "🏆": "fev_crown", "👑": "fev_crown", "🔔": "fev_bell", "❓": "fev_help",
+    "📌": "fev_pinned", "🔍": "fev_search", "🐛": "fev_bug", "🛡️": "fev_shield", "📅": "fev_calendar",
+}
+
 
 def render(text: str) -> str:
-    """`:fev_ticket:` -> the emoji; a shortcut the bot does not have (yet) is removed rather than shown raw."""
-    if not text or ":fev_" not in text:
+    """`:fev_ticket:` -> the emoji (a shortcut the bot does not have is removed, never shown raw); the standard emojis
+    of UNICODE_MAP are replaced by the custom ones when they are available."""
+    if not text:
         return text
-    return _TOKEN.sub(lambda m: MARKUP.get(m.group(1), ""), text)
+    if ":fev_" in text:   # shortcuts first: the markup produced afterwards must not be scanned again
+        text = _TOKEN.sub(lambda m: MARKUP.get(m.group(1), ""), text)
+    if MARKUP:
+        for char, name in UNICODE_MAP.items():
+            if char in text and name in MARKUP:
+                text = text.replace(char, MARKUP[name])
+    return text
+
+
+def button_emoji(value):
+    """Emoji of a button / menu option: `:fev_x:` or a standard emoji with a custom twin -> the custom emoji; otherwise
+    unchanged (a shortcut that does not exist yet gives no emoji)."""
+    if not value or not isinstance(value, str):
+        return value or None
+    token = _TOKEN.fullmatch(value.strip())
+    name = token.group(1) if token else UNICODE_MAP.get(value.strip())
+    if name and name in MARKUP:
+        return discord.PartialEmoji.from_str(MARKUP[name])
+    return None if token else value
 
 
 def text(content: str, **kw) -> ui.TextDisplay:
@@ -107,3 +136,28 @@ async def run_pending(bot: "TicketBot") -> None:
             log.info("[emojis] %s", line)
     except Exception as exc:  # noqa: BLE001
         log.error("Import des emojis impossible : %s", exc)
+
+
+async def run_set_type_emojis(bot: "TicketBot") -> None:
+    """`data/set_type_emojis.txt`: `"Support Bosseur=:fev_crown:" "Support=:fev_help:"` sets the emoji of those types."""
+    path = os.path.join(os.path.dirname(os.path.abspath(bot.db.path)), "set_type_emojis.txt")
+    if not os.path.exists(path):
+        return
+    try:
+        with open(path, encoding="utf-8") as f:
+            pairs = [t.split("=", 1) for t in shlex.split(f.read()) if "=" in t]
+        os.replace(path, path + ".done")
+        guild = bot.guilds[0]
+        types = {t["name"].casefold(): t for t in await bot.db.get_types(guild.id)}
+        for name, emoji in pairs:
+            ttype = types.get(name.casefold())
+            if not ttype:
+                log.info("[emojis] type introuvable : %s", name)
+            elif not _TOKEN.fullmatch(emoji) or emoji.strip(":") not in CATALOG:
+                log.info("[emojis] emoji inconnu : %s", emoji)
+            else:
+                await bot.db.update_type(ttype["id"], emoji=emoji)
+                log.info("[emojis] %s → %s", ttype["name"], emoji)
+        await bot.tickets.refresh_panels(guild.id)
+    except Exception as exc:  # noqa: BLE001
+        log.error("Emojis des types impossibles : %s", exc)

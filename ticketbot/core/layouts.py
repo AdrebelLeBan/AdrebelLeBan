@@ -38,7 +38,7 @@ BUTTON_STYLES = {
 def _button(action: str, target: int, label: str, style: discord.ButtonStyle,
             emoji: str | None = None, arg: int | None = None, disabled: bool = False) -> ui.Button:
     custom_id = f"tkb:{action}:{target}" + (f":{arg}" if arg is not None else "")
-    return ui.Button(label=label, style=style, emoji=emoji or None, custom_id=custom_id, disabled=disabled)
+    return ui.Button(label=label, style=style, emoji=emojis.button_emoji(emoji), custom_id=custom_id, disabled=disabled)
 
 
 def _view(*items: ui.Item) -> ui.LayoutView:
@@ -124,7 +124,7 @@ def panel_view(panel: dict, types: list[dict], settings: dict, lang: Optional[st
             options = [
                 discord.SelectOption(label=t["name"][:100], value=str(t["id"]),
                                      description=(t.get("description") or None) and t["description"][:100],
-                                     emoji=t.get("emoji") or None)
+                                     emoji=emojis.button_emoji(t.get("emoji")))
                 for t in types[:25]
             ]
             custom_id = f"tks:open:{panel['id']}" + (f":{lang_arg}" if lang_arg is not None else "")
