@@ -72,7 +72,7 @@ def fmt(template: str, **values) -> str:
 
 # Emoji kept in channel names: flags (regional indicators), pictographs, dingbats, joiner and variation selector
 _EMOJI = "\U0001F1E6-\U0001F1FF\U0001F300-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u200d\ufe0f"
-_SLUG_UNICODE = re.compile(rf"[^a-z0-9\-_àâäéèêëïîôöùûüç{_EMOJI}]+")
+_SLUG_UNICODE = re.compile(rf"[^a-z0-9\-_àâäéèêëïîôöùûüç・{_EMOJI}]+")   # ・ (U+30FB) : séparateur accepté par Discord
 _SLUG_ASCII = re.compile(r"[^a-z0-9\-_]+")
 
 
@@ -80,12 +80,14 @@ def slugify(text: str, limit: int = 90, ascii_only: bool = False) -> str:
     """Discord channel name: lower case, hyphens, accents and emoji (flags…) kept unless `ascii_only`."""
     text = text.lower()
     if ascii_only:
+        text = text.replace("・", "-")
         text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     text = (_SLUG_ASCII if ascii_only else _SLUG_UNICODE).sub("-", text)
-    name = re.sub(r"-{2,}", "-", text).strip("-")[:limit]
+    text = re.sub(r"-*・-*", "・", text)                # « a-・-b » -> « a・b »
+    name = re.sub(r"[-・]*・[-・]*", "・", re.sub(r"-{2,}", "-", text)).strip("-・")[:limit]
     while len(name.encode("utf-16-le")) // 2 > 100:   # Discord counts UTF-16 units (a flag is 4)
         name = name[:-1]
-    return name.strip("-") or "ticket"
+    return name.strip("-・") or "ticket"
 
 
 def unix() -> int:

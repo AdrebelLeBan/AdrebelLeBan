@@ -64,7 +64,7 @@
 <div class="card"><h3>🎫 Tickets</h3>
   <div class="grid three">
     <div class="field"><label>Tickets ouverts max / membre</label><input type="number" name="max_open_tickets" min="0" max="50" value="{{ s.max_open_tickets }}"><small>0 = illimité</small></div>
-    <div class="field"><label>Nom des salons</label><input name="channel_name_template" value="{{ s.channel_name_template }}"><small>{number} {type} {user} {priority} · <b>{lang}</b> = drapeau (🇫🇷) · {lang_code} = code (fr)</small></div>
+    <div class="field"><label>Nom des salons</label><input name="channel_name_template" value="{{ s.channel_name_template }}"><small>{number} {type} {user} {priority} · séparateur « ・ » accepté (ex. <code>{lang}・{priority}・{type}・{user}・{number}</code>) · <b>{lang}</b> = drapeau (🇫🇷) · {lang_code} = code (fr)</small></div>
     <div class="field"><label>Nom une fois archivé</label><input name="closed_name_template" value="{{ s.closed_name_template }}"></div>
     <div class="field"><label>Couleur par défaut</label><input type="color" name="accent_color" value="{{ s.accent_color }}"></div>
   </div>
