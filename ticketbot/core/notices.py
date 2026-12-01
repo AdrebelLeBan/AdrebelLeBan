@@ -354,3 +354,68 @@ async def on_role_gained(bot: "TicketBot", before: discord.Member, after: discor
         log.info("[notice] nouveau membre du rôle prévenu : %s", after.id)
     except discord.HTTPException as exc:   # closed private messages (Forbidden) or Discord limits
         log.warning("Message privé impossible pour %s : %s", after.id, exc.text or exc)
+
+
+# ====================================================================== warning posted in every open ticket
+
+OPEN_KIND = "auto_close"
+
+
+async def run_open(bot: "TicketBot", guild: discord.Guild, texts: dict, send: bool, limit: int | None = None) -> list[str]:
+    """Post the « closed after 72 h of inactivity » notice in each open ticket (once per ticket) and, when sending,
+    enable the inactivity rule it announces (warning after 60 h, closing 12 h later)."""
+    rows = [t for t in await bot.db.list_tickets(guild.id, "open", limit=1000)]
+    targets, skipped = [], {}
+    for t in rows:
+        ch = guild.get_channel(t["channel_id"] or 0)
+        if ch is None:
+            skipped["salon introuvable"] = skipped.get("salon introuvable", 0) + 1
+        elif await bot.db.notice_sent(ch.id, OPEN_KIND):
+            skipped["déjà prévenu"] = skipped.get("déjà prévenu", 0) + 1
+        else:
+            targets.append(ch)
+    targets = targets[:limit] if limit else targets
+    lines = [f"Tickets ouverts : {len(rows)} — à prévenir : {len(targets)}"]
+    lines += [f"  ignorés — {k} : {v}" for k, v in skipped.items()]
+    if not send:
+        lines += [f"  → #{c.name}" for c in targets[:12]] + ["SIMULATION : aucun message n'a été envoyé, aucun réglage modifié."]
+        return lines
+    settings = dict(await bot.db.get_settings(guild.id))
+    settings.update(inactivity_hours=60, inactivity_grace_hours=12)
+    await bot.db.save_settings(guild.id, settings)
+    lines.append("Règle activée : avertissement après 60 h sans message, fermeture 12 h plus tard (72 h).")
+    view_args = (ui.TextDisplay(texts["fr"]), ui.Separator(spacing=discord.SeparatorSpacing.large), ui.TextDisplay(texts["en"]))
+    sent = failed = 0
+    for ch in targets:
+        try:
+            await ch.send(view=ui.LayoutView(timeout=None).add_item(ui.Container(*view_args, accent_colour=0xF59E0B)))
+            await bot.db.add_notice(ch.id, OPEN_KIND, 0)
+            sent += 1
+        except discord.HTTPException as exc:
+            failed += 1
+            log.warning("Notice impossible dans %s : %s", ch.id, exc.text or exc)
+        await asyncio.sleep(SEND_DELAY)
+    lines.append(f"ENVOI TERMINÉ : {sent} message(s) envoyé(s), {failed} échec(s).")
+    return lines
+
+
+async def run_pending_open(bot: "TicketBot") -> None:
+    """`data/notify_open_tickets.txt` : `malheur dry` / `malheur send` (+ `limit=N`)."""
+    path = os.path.join(os.path.dirname(os.path.abspath(bot.db.path)), "notify_open_tickets.txt")
+    if not os.path.exists(path):
+        return
+    try:
+        with open(path, encoding="utf-8") as f:
+            tokens = shlex.split(f.read())
+        os.replace(path, path + ".done")
+        texts = ((load_preset(tokens[0] if tokens else "") or {}).get("notices") or {}).get(OPEN_KIND)
+        if not texts or not {"fr", "en"} <= set(texts):
+            raise ValueError(f"aucun texte `notices.{OPEN_KIND}` (fr + en) dans le préréglage")
+        if len(bot.guilds) != 1:
+            raise ValueError("le bot doit être sur un seul serveur")
+        opt = {t.split("=", 1)[0]: t.split("=", 1)[1] for t in tokens[1:] if "=" in t}
+        limit = int(opt["limit"]) if opt.get("limit", "").isdigit() else None
+        for line in await run_open(bot, bot.guilds[0], texts, "send" in tokens[1:], limit):
+            log.info("[notice] %s", line)
+    except Exception as exc:  # noqa: BLE001
+        log.error("Avertissement des tickets ouverts impossible : %s", exc)

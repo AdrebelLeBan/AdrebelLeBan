@@ -84,7 +84,7 @@ class TicketBot(commands.Bot):
             self._preset_checked = True
             await presets.apply_pending(self)
             await diagnostics.run_pending(self)
-            for job in (notices.run_pending, notices.run_pending_dm):   # slow (one message per second or less): in the background
+            for job in (notices.run_pending, notices.run_pending_dm, notices.run_pending_open):   # slow (one message per second or less): in the background
                 task = asyncio.create_task(job(self))
                 self._background.add(task)
                 task.add_done_callback(self._background.discard)

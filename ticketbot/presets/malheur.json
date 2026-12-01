@@ -29,7 +29,7 @@
     "claim_lock": false,
     "ping_staff_on_open": true,
     "rating_enabled": true,
-    "inactivity_hours": 0,
+    "inactivity_hours": 60,
     "inactivity_grace_hours": 12,
     "delete_archived_after_days": 0,
     "closerequest_enabled": true
@@ -625,6 +625,10 @@
     "bosseur_dm": {
       "fr": "### ⚡ Tu as un support prioritaire\nBonjour {user} ! Grâce à ton rôle **Bosseur**, tu bénéficies d'un **support prioritaire** sur **Malheur** : tes demandes sont traitées en priorité par l'équipe.\n\n**Comment faire ?**\n1. Va dans {panel} ;\n2. Ouvre un ticket **{type}** (réservé aux Bosseurs) ;\n3. Remplis le court formulaire : on s'occupe de toi en priorité.\n\nMerci pour ton travail 💙\n-# L'équipe Malheur · message automatique",
       "en": "### ⚡ You have priority support\nHi {user}! Thanks to your **Bosseur** role, you get **priority support** on **Malheur**: your requests are handled first by the team.\n\n**How does it work?**\n1. Go to {panel};\n2. Open a **{type}** ticket (reserved for Bosseurs);\n3. Fill in the short form: we take care of you first.\n\nThanks for your work 💙\n-# The Malheur team · automatic message"
+    },
+    "auto_close": {
+      "fr": "### ⏰ Fermeture automatique après 72 h\nLes tickets **sans aucune activité pendant 72 h** sont **fermés automatiquement** (la transcription est envoyée en message privé au membre).\nSi ta demande n'est pas terminée, **réponds simplement ici** : le ticket restera ouvert.",
+      "en": "### ⏰ Automatic closing after 72 h\nTickets with **no activity for 72 h** are **closed automatically** (the transcript is sent by private message to the member).\nIf your request isn't finished, **just reply here**: the ticket will stay open."
     }
   }
 }
