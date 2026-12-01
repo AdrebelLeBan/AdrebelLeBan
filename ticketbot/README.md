@@ -64,6 +64,9 @@ python run.py
 
 > Ne mets jamais le token dans un fichier versionné : `.env` est ignoré par git, et l'archive fournie ne le contient pas. Les sauvegardes du panel conservent `data/` (base SQLite et transcriptions).
 
+- **Compléter un type créé à la main** : un préréglage peut contenir des modèles (`fill_types`). Avec `fill="Nom du type"` dans `data/apply_preset.txt` (ex. `malheur fill="Support Bosseur"`), le bot remplit **seulement ce qui est vide** dans le type du même nom : message d'accueil, description, emoji, formulaire et traductions. Son nom, ses catégories Discord, ses rôles, sa couleur et son bouton ne sont jamais modifiés.
+- **Diagnostic** : un fichier `data/diagnose.txt` fait écrire au bot, au prochain démarrage, un résumé de la configuration (types, formulaires, catégories et rôles par nom, panels) dans la console. Aucune donnée de membre n'est lue.
+
 ## ❓ Questions des formulaires
 
 Chaque type de ticket peut poser jusqu'à **5 questions** (limite de Discord) avant l'ouverture, dans une fenêtre Components V2. Trois types de réponse, au choix dans le dashboard (*Types de tickets*) :

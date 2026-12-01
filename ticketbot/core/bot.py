@@ -6,7 +6,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from . import layouts, presence, presets
+from . import diagnostics, layouts, presence, presets
 from .config import config
 from .database import Database
 from .interactions import PanelSelect, TicketButton
@@ -81,6 +81,7 @@ class TicketBot(commands.Bot):
         if not self._preset_checked:   # on_ready can fire again after a reconnect
             self._preset_checked = True
             await presets.apply_pending(self)
+            await diagnostics.run_pending(self)
 
     async def apply_presence(self) -> None:
         """Set the bot's status / activity from the dashboard settings (« Statut du bot »)."""

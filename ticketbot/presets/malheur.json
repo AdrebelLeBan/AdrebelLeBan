@@ -460,6 +460,82 @@
       "category": "ticket autre"
     }
   ],
+  "fill_types": [
+    {
+      "name": "Support Bosseur",
+      "emoji": "⚡",
+      "description": "Support réservé aux prioritaires",
+      "welcome_message": "Salut {user} 👋\nBienvenue dans ton **Support Bosseur** ⚡ Cet espace est réservé aux Bosseurs : ta demande est traitée en priorité par l'équipe.\nExplique-la le plus précisément possible (captures d'écran et références bienvenues).",
+      "questions": [
+        {
+          "label": "Pseudo Roblox",
+          "placeholder": "Ton pseudo exact sur Roblox",
+          "style": "short",
+          "required": true,
+          "max_length": 50
+        },
+        {
+          "label": "Type de demande",
+          "placeholder": "Choisis le type de demande",
+          "style": "select",
+          "required": true,
+          "max_length": 100,
+          "options": [
+            "Commande / création UGC",
+            "Question",
+            "Problème / bug",
+            "Autre"
+          ],
+          "multiple": false
+        },
+        {
+          "label": "Décris ta demande",
+          "placeholder": "Plus tu es précis, plus on va vite 👀",
+          "style": "paragraph",
+          "required": true,
+          "max_length": 1000
+        },
+        {
+          "label": "Références (liens, images)",
+          "placeholder": "Liens d'inspiration, moodboard, exemples…",
+          "style": "paragraph",
+          "required": false,
+          "max_length": 500
+        }
+      ],
+      "translations": {
+        "en": {
+          "name": "Bosseur Support",
+          "description": "Support reserved for priority members",
+          "welcome_message": "Hey {user} 👋\nWelcome to your **Bosseur Support** ⚡ This space is reserved for Bosseurs: your request is handled with priority by the team.\nDescribe it as precisely as you can (screenshots and references are welcome).",
+          "questions": [
+            {
+              "label": "Roblox username",
+              "placeholder": "Your exact Roblox username"
+            },
+            {
+              "label": "Request type",
+              "placeholder": "Choose the request type",
+              "options": [
+                "UGC order / creation",
+                "Question",
+                "Problem / bug",
+                "Other"
+              ]
+            },
+            {
+              "label": "Describe your request",
+              "placeholder": "The more precise you are, the faster we go 👀"
+            },
+            {
+              "label": "References (links, images)",
+              "placeholder": "Inspiration links, moodboard, examples…"
+            }
+          ]
+        }
+      }
+    }
+  ],
   "panel": {
     "title": "🎫 Malheur Support",
     "description": "Besoin d'aide, une commande UGC à passer ou envie de rejoindre l'équipe ? Ouvre un ticket, on s'en occupe ! 🇫🇷\n\n**Comment ça marche ?**\n- Choisis la catégorie qui correspond à ta demande avec les boutons ci-dessous.\n- Un salon privé est créé : seuls toi et le staff peuvent le voir.\n- Explique ta demande le plus précisément possible (captures d'écran et références bienvenues).\n- Une fois ton ticket traité, le staff le ferme et tu reçois la transcription en message privé.\n\n**À savoir**\n- N'ouvre pas de ticket pour rien : les abus (spam, tickets inutiles, fausses demandes) peuvent être sanctionnés par une interdiction d'ouvrir des tickets.\n- Garde tes messages privés ouverts pour recevoir la transcription.",

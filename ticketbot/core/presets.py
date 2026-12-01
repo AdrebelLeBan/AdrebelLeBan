@@ -7,7 +7,8 @@ A preset is a JSON file in `presets/`. Applying one is conservative by design:
   - a ticket type with the same name as one of the preset is updated (not duplicated), and the existing panel
     is updated instead of creating a second one.
 It can be applied from the dashboard (Préréglages) or once at startup by dropping `data/apply_preset.txt`
-(content: the preset name, optionally followed by a guild id and/or parts: settings messages types panel tags).
+(content: the preset name, optionally followed by a guild id, parts: settings messages types panel tags,
+and/or fill="<type name>" to complete a hand-made type from the preset's `fill_types`).
 """
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ import json
 import logging
 import os
 import re
+import shlex
 import unicodedata
 from typing import TYPE_CHECKING, Optional
 
@@ -232,6 +234,56 @@ async def apply_preset(bot: "TicketBot", guild: discord.Guild, preset: dict,
     return report
 
 
+async def fill_missing_type(bot: "TicketBot", guild: discord.Guild, spec: dict) -> list[str]:
+    """Complete a ticket type created by hand, filling ONLY what is still empty (welcome message, description,
+    emoji, form, translations). Name, categories, roles, colour, button style and position are never touched."""
+    db = bot.db
+    current = next((t for t in await db.get_types(guild.id) if t["name"].casefold() == spec["name"].casefold()), None)
+    if current is None:
+        return [f"Type « {spec['name']} » introuvable : crée-le d'abord dans le dashboard (Types de tickets)."]
+    values: dict = {}
+    done: list[str] = []
+    for key, label in (("emoji", "emoji"), ("description", "description"), ("welcome_message", "message d'accueil")):
+        if spec.get(key) and not (current.get(key) or "").strip():
+            values[key] = spec[key]
+            done.append(label)
+    filled_questions = bool(spec.get("questions")) and not current.get("questions")
+    if filled_questions:
+        values["questions"] = spec["questions"]
+        done.append(f"formulaire ({len(spec['questions'])} questions)")
+    translations = {code: dict(tr) for code, tr in (current.get("translations") or {}).items()}
+    for code, tr in (spec.get("translations") or {}).items():
+        mine, added = dict(translations.get(code, {})), []
+        for key in ("name", "description", "welcome_message"):
+            if tr.get(key) and not (mine.get(key) or "").strip():
+                mine[key] = tr[key]
+                added.append(key)
+        # translated questions only make sense next to the questions they translate: only when we wrote those too
+        if filled_questions and tr.get("questions") and not mine.get("questions"):
+            mine["questions"] = tr["questions"]
+            added.append("questions")
+        if added:
+            translations[code] = mine
+            done.append(f"traduction {code.upper()} ({', '.join(added)})")
+    if translations != (current.get("translations") or {}):
+        values["translations"] = translations
+    report: list[str] = []
+    if values:
+        await db.update_type(current["id"], **values)
+        await db.log(guild.id, "type_filled", None, None, f"{current['name']}: {', '.join(values)}")
+        report.append(f"Type « {current['name']} » complété : " + ", ".join(done))
+        try:
+            await bot.tickets.refresh_panels(guild.id)
+        except Exception:  # noqa: BLE001
+            log.exception("Actualisation des panels impossible")
+    else:
+        report.append(f"Type « {current['name']} » : rien à compléter (tout est déjà rempli)")
+    if not any(current["id"] in p["type_ids"] for p in await db.get_panels(guild.id)):
+        report.append(f"Attention : « {current['name']} » n'est dans aucun panel, personne ne peut l'ouvrir "
+                      f"(dashboard › Panels › coche-le).")
+    return report
+
+
 async def apply_pending(bot: "TicketBot") -> None:
     """One-shot startup hook: data/apply_preset.txt = « <preset> [guild id] ». The file is consumed."""
     path = os.path.join(os.path.dirname(os.path.abspath(bot.db.path)), "apply_preset.txt")
@@ -239,10 +291,11 @@ async def apply_pending(bot: "TicketBot") -> None:
         return
     try:
         with open(path, encoding="utf-8") as f:
-            parts = f.read().split()
+            parts = shlex.split(f.read())   # quotes allowed: fill="Support Bosseur"
         name = parts[0] if parts else ""
         guild_id = next((int(x) for x in parts[1:] if x.isdigit()), None)
         only = {x for x in parts[1:] if x in ALL_PARTS} or None
+        fills = [x.split("=", 1)[1] for x in parts[1:] if x.startswith("fill=")]
         preset = load_preset(name)
         guilds = [bot.get_guild(guild_id)] if guild_id else list(bot.guilds)
         if not preset:
@@ -250,8 +303,15 @@ async def apply_pending(bot: "TicketBot") -> None:
         if len(guilds) != 1 or guilds[0] is None:
             raise ValueError("le bot doit être sur un seul serveur, ou l'ID du serveur doit figurer dans le fichier")
         log.info("Application du préréglage « %s » sur %s…", name, guilds[0].name)
-        for line in await apply_preset(bot, guilds[0], preset, only):
-            log.info("[préréglage] %s", line)
+        if only or not fills:   # « fill=… » alone completes those types and applies nothing else
+            for line in await apply_preset(bot, guilds[0], preset, only):
+                log.info("[préréglage] %s", line)
+        for wanted in fills:
+            spec = next((t for t in preset.get("fill_types", []) if t["name"].casefold() == wanted.casefold()), None)
+            lines = await fill_missing_type(bot, guilds[0], spec) if spec else [
+                f"« {wanted} » : aucun modèle dans le préréglage (modèles : {', '.join(t['name'] for t in preset.get('fill_types', [])) or 'aucun'})"]
+            for line in lines:
+                log.info("[préréglage] %s", line)
         os.replace(path, path + ".done")
         log.info("Préréglage « %s » appliqué.", name)
     except Exception as exc:  # noqa: BLE001 - never block the bot start
