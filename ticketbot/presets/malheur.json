@@ -567,6 +567,10 @@
     "old_72h": {
       "fr": "### :fev_calendar: Ce ticket sera fermé dans 72 h\n{user}, ce ticket de l'**ancien système** sera **fermé et archivé automatiquement {when}**.\nSi ta demande n'est pas terminée, **ouvre un nouveau ticket** dans {panel} avant cette échéance. Merci de ta compréhension !\n-# L'équipe Malheur",
       "en": "### :fev_calendar: This ticket will be closed in 72 h\n{user}, this **old-system** ticket will be **closed and archived automatically {when}**.\nIf your request isn't finished, **please open a new ticket** in {panel} before then. Thank you for understanding!\n-# The Malheur team"
+    },
+    "old_closed": {
+      "fr": "### :fev_shield: Fermeture anticipée de ton ticket\nBonjour {user}, ton ancien ticket a été **fermé en avance** afin de **reprendre une gestion correcte** de notre support avec le nouveau système.\nSi ta demande n'est pas terminée, **ouvre un nouveau ticket** dans {panel} : l'équipe s'en occupe. Merci de ta compréhension !\n-# L'équipe Malheur · message automatique",
+      "en": "### :fev_shield: Your ticket was closed early\nHi {user}, your old ticket has been **closed early** so that we can **get back to proper management** of our support with the new system.\nIf your request isn't finished, please **open a new ticket** in {panel}: the team will take care of it. Thank you for understanding!\n-# The Malheur team · automatic message"
     }
   }
 }

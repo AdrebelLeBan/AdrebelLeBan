@@ -7,7 +7,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from . import bio, diagnostics, emojis, renamer, layouts, notices, presence, presets
+from . import bio, diagnostics, emojis, oldclose, renamer, layouts, notices, presence, presets
 from .config import config
 from .database import Database
 from .interactions import PanelSelect, TicketButton
@@ -89,7 +89,7 @@ class TicketBot(commands.Bot):
             await emojis.run_pending(self)
             await emojis.run_set_type_emojis(self)
             await renamer.run_pending(self)
-            for job in (notices.run_pending, notices.run_pending_dm, notices.run_pending_open, notices.run_pending_old72):   # slow (one message per second or less): in the background
+            for job in (notices.run_pending, notices.run_pending_dm, notices.run_pending_open, notices.run_pending_old72, oldclose.run_pending):   # slow (one message per second or less): in the background
                 task = asyncio.create_task(job(self))
                 self._background.add(task)
                 task.add_done_callback(self._background.discard)
