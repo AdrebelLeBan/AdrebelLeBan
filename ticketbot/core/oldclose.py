@@ -1,4 +1,4 @@
-"""Early closing of the OLD-system tickets (Ticket Tool): `data/close_old_tickets.txt` = `malheur preview` or `malheur apply`.
+"""Early closing of the OLD-system tickets (Ticket Tool): `data/close_old_tickets.txt` = `malheur preview`, `malheur apply` or `malheur purge` (deletes the old tickets already closed).
 
 preview : sends the owner (OWNER_IDS) a private message with the member message and the exact scope. NOTHING is changed.
 apply   : (only after the owner confirmed) 1. every old ticket still open: its opener gets the private message, the
@@ -193,6 +193,41 @@ async def run_apply(bot: "TicketBot", guild: discord.Guild, texts: dict) -> list
     return lines
 
 
+async def run_purge(bot: "TicketBot", guild: discord.Guild, texts: dict | None = None) -> list[str]:
+    """Delete the OLD-system tickets this tool already closed (and the old-system archive categories' channels).
+    Each channel is saved as an HTML transcript first and kept if that fails. Tickets of the new system are never touched."""
+    settings = await bot.db.get_settings(guild.id)
+    protected = {settings.get("log_channel_id"), settings.get("transcript_channel_id")}
+    protected |= {p["channel_id"] for p in await bot.db.get_panels(guild.id) if p["channel_id"]}
+    targets: dict[int, discord.TextChannel] = {}
+    for row in await bot.db.fetchall("SELECT channel_id FROM notices WHERE kind = ?", CHAN_KIND):
+        ch = guild.get_channel(row["channel_id"])
+        if isinstance(ch, discord.TextChannel):
+            targets[ch.id] = ch
+    for ch in (await build_scope(bot, guild))["delete"]:
+        targets[ch.id] = ch
+    safe = [c for c in targets.values() if c.id not in protected and not await bot.db.get_ticket_by_channel(c.id)]
+    lines = [f"Anciens tickets à supprimer : {len(safe)}"] + [f"   • #{c.name}" for c in safe]
+    directory = os.path.join(config.TRANSCRIPTS_DIR, "old-system")
+    deleted = kept = 0
+    for ch in safe:
+        try:
+            await _save_transcript(ch, directory)
+        except Exception as exc:  # noqa: BLE001
+            kept += 1
+            log.warning("Transcription impossible, salon %s conservé : %s", ch.id, exc)
+            continue
+        try:
+            await ch.delete(reason="Suppression des anciens tickets (ancien système)")
+            deleted += 1
+        except discord.HTTPException as exc:
+            kept += 1
+            log.warning("Suppression impossible pour %s : %s", ch.id, exc.text or exc)
+        await asyncio.sleep(1.5)
+    lines.append(f"SUPPRESSION TERMINÉE : {deleted} supprimé(s), {kept} conservé(s). Transcriptions HTML : {directory}")
+    return lines
+
+
 async def run_pending(bot: "TicketBot") -> None:
     path = os.path.join(os.path.dirname(os.path.abspath(bot.db.path)), "close_old_tickets.txt")
     if not os.path.exists(path):
@@ -206,8 +241,8 @@ async def run_pending(bot: "TicketBot") -> None:
             raise ValueError("aucun texte `notices.old_closed` (fr + en) dans le préréglage")
         if len(bot.guilds) != 1:
             raise ValueError("le bot doit être sur un seul serveur")
-        mode = "apply" if "apply" in tokens[1:] else "preview"
-        runner = run_apply if mode == "apply" else run_preview
+        mode = "purge" if "purge" in tokens[1:] else "apply" if "apply" in tokens[1:] else "preview"
+        runner = {"purge": run_purge, "apply": run_apply, "preview": run_preview}[mode]
         log.info("[oldclose] démarrage (%s)", mode)
         for line in await runner(bot, bot.guilds[0], texts):
             log.info("[oldclose] %s", line)
