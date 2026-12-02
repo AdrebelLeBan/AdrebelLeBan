@@ -572,5 +572,101 @@
       "fr": "### :fev_shield: Fermeture anticipée de ton ticket\nBonjour {user}, ton ancien ticket a été **fermé en avance** afin de **reprendre une gestion correcte** de notre support avec le nouveau système.\nSi ta demande n'est pas terminée, **ouvre un nouveau ticket** dans {panel} : l'équipe s'en occupe. Merci de ta compréhension !\n-# L'équipe Malheur · message automatique",
       "en": "### :fev_shield: Your ticket was closed early\nHi {user}, your old ticket has been **closed early** so that we can **get back to proper management** of our support with the new system.\nIf your request isn't finished, please **open a new ticket** in {panel}: the team will take care of it. Thank you for understanding!\n-# The Malheur team · automatic message"
     }
-  }
+  },
+  "extra_panels": [
+    {
+      "type": {
+        "name": "Personnalise ton UGC",
+        "emoji": ":fev_booster:",
+        "button_style": "primary",
+        "color": "#f97316",
+        "description": "Aide et suggestions pour le jeu Personnalise ton UGC",
+        "welcome_message": "Salut {user} 👋\nTu as ouvert un ticket pour le jeu **Personnalise ton UGC** :fev_booster: Explique ta demande le plus précisément possible (captures d'écran et vidéos bienvenues) : un membre de l'équipe te répond ici.",
+        "questions": [
+          {
+            "label": "Pseudo Roblox",
+            "placeholder": "Ton pseudo exact sur Roblox",
+            "style": "short",
+            "required": true,
+            "max_length": 50
+          },
+          {
+            "label": "Type de demande",
+            "placeholder": "Choisis le sujet",
+            "style": "select",
+            "required": true,
+            "max_length": 100,
+            "options": [
+              "Bug dans le jeu",
+              "Problème d'achat ou d'item",
+              "Suggestion pour le jeu",
+              "Signaler un joueur",
+              "Autre"
+            ]
+          },
+          {
+            "label": "Décris ta demande",
+            "placeholder": "Que s'est-il passé ? Que voulais-tu faire ?",
+            "style": "paragraph",
+            "required": true,
+            "max_length": 1000
+          },
+          {
+            "label": "Captures / liens (facultatif)",
+            "placeholder": "Liens d'images, de vidéos…",
+            "style": "paragraph",
+            "required": false,
+            "max_length": 500
+          }
+        ],
+        "translations": {
+          "en": {
+            "name": "Customize your UGC",
+            "description": "Help and suggestions for the game Personnalise ton UGC",
+            "welcome_message": "Hey {user} 👋\nYou opened a ticket for the game **Personnalise ton UGC** :fev_booster: Describe your request as precisely as you can (screenshots and videos welcome): a team member will answer you here.",
+            "questions": [
+              {
+                "label": "Roblox username",
+                "placeholder": "Your exact Roblox username"
+              },
+              {
+                "label": "Request type",
+                "placeholder": "Pick the subject",
+                "options": [
+                  "Bug in the game",
+                  "Purchase or item issue",
+                  "Suggestion for the game",
+                  "Report a player",
+                  "Other"
+                ]
+              },
+              {
+                "label": "Describe your request",
+                "placeholder": "What happened? What did you want to do?"
+              },
+              {
+                "label": "Screenshots / links (optional)",
+                "placeholder": "Image or video links…"
+              }
+            ]
+          }
+        }
+      },
+      "panel": {
+        "title": ":fev_booster: Personnalise ton UGC — Support du jeu",
+        "description": "Un souci, une question ou une idée **à propos du jeu Personnalise ton UGC** ? Ouvre un ticket ici, l'équipe s'en occupe.\n\n:fev_important: **Ce panel est réservé au jeu.** Pour toute autre demande (commande, recrutement, support général…), utilise le panel principal : <#1448754980751413431>.\n\n:fev_edit: Donne un maximum de détails : captures d'écran, vidéos, étapes pour reproduire.",
+        "mode": "buttons",
+        "placeholder": "Ouvre un ticket pour le jeu…",
+        "footer": "Malheur · Personnalise ton UGC",
+        "translations": {
+          "en": {
+            "title": ":fev_booster: Customize your UGC — Game support",
+            "description": "A problem, a question or an idea **about the game Personnalise ton UGC**? Open a ticket here, the team will take care of it.\n\n:fev_important: **This panel is only for the game.** For any other request (order, recruitment, general support…), use the main panel: <#1448754980751413431>.\n\n:fev_edit: Give as many details as you can: screenshots, videos, steps to reproduce.",
+            "placeholder": "Open a ticket for the game…",
+            "footer": "Malheur · Customize your UGC"
+          }
+        }
+      }
+    }
+  ]
 }

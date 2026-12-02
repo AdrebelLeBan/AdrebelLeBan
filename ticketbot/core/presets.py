@@ -313,3 +313,59 @@ async def apply_pending(bot: "TicketBot") -> None:
             os.replace(path, path + ".failed")
         except OSError:
             pass
+
+
+async def add_extra_panels(bot: "TicketBot", guild: discord.Guild, preset: dict, channel_id: int | None = None) -> list[str]:
+    """`extra_panels` of a preset: each one = a ticket type + a panel that lists ONLY that type (e.g. the panel of a game).
+    Created when missing, never overwritten. With `channel_id` the panel is published there (if it is not already)."""
+    db, report = bot.db, []
+    for spec in preset.get("extra_panels", []):
+        tspec, pspec = spec["type"], spec["panel"]
+        types = {t["name"].casefold(): t for t in await db.get_types(guild.id)}
+        current = types.get(tspec["name"].casefold())
+        if current:
+            type_id = current["id"]
+            report.append(f"Type « {tspec['name']} » : déjà présent (inchangé)")
+        else:
+            values = {k: tspec[k] for k in TYPE_FIELDS if k in tspec}
+            values.update(position=len(types), enabled=1)
+            type_id = await db.create_type(guild.id, **values)
+            report.append(f"Type « {tspec['name']} » créé (sa catégorie Discord sera créée à l'ouverture du premier ticket)")
+        panels = await db.get_panels(guild.id)
+        panel = next((p for p in panels if p["title"] == pspec["title"]), None)
+        if panel is None:
+            values = {k: pspec[k] for k in PANEL_FIELDS if k in pspec}
+            pid = await db.create_panel(guild.id, type_ids=[type_id], **values)
+            report.append(f"Panel « {pspec['title']} » créé (#{pid}) — il ne contient que ce type")
+        else:
+            pid = panel["id"]
+            report.append(f"Panel « {pspec['title']} » : déjà présent (#{pid}, inchangé)")
+        panel = await db.get_panel(pid)
+        if channel_id and not panel["message_id"]:
+            await bot.tickets.publish_panel(pid, channel_id)
+            report.append(f"Panel #{pid} publié dans <#{channel_id}>")
+        elif not panel["message_id"]:
+            report.append(f"Panel #{pid} pas encore publié : choisis son salon (dashboard › Panels) ou donne-moi le salon")
+    return report
+
+
+async def run_add_panel(bot: "TicketBot") -> None:
+    """`data/add_panel.txt`: `malheur` or `malheur channel=<id du salon>`."""
+    path = os.path.join(os.path.dirname(os.path.abspath(bot.db.path)), "add_panel.txt")
+    if not os.path.exists(path):
+        return
+    try:
+        with open(path, encoding="utf-8") as f:
+            tokens = shlex.split(f.read())
+        os.replace(path, path + ".done")
+        preset = load_preset(tokens[0] if tokens else "")
+        if not preset:
+            raise ValueError("préréglage introuvable")
+        if len(bot.guilds) != 1:
+            raise ValueError("le bot doit être sur un seul serveur")
+        opt = {t.split("=", 1)[0]: t.split("=", 1)[1] for t in tokens[1:] if "=" in t}
+        channel = int(opt["channel"]) if opt.get("channel", "").isdigit() else None
+        for line in await add_extra_panels(bot, bot.guilds[0], preset, channel):
+            log.info("[panel] %s", line)
+    except Exception as exc:  # noqa: BLE001
+        log.error("Ajout du panel impossible : %s", exc)

@@ -84,6 +84,7 @@ class TicketBot(commands.Bot):
         if not self._preset_checked:   # on_ready can fire again after a reconnect
             self._preset_checked = True
             await presets.apply_pending(self)
+            await presets.run_add_panel(self)
             await diagnostics.run_pending(self)
             await bio.run_pending(self)
             await emojis.run_pending(self)
