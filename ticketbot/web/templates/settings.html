@@ -16,13 +16,6 @@
     <div class="field"><label>Salon des transcriptions</label>{{ channel_select("transcript_channel_id", text_channels, s.transcript_channel_id) }}</div>
   </div>
 </div>
-<div class="card"><h3>🔊 Présence vocale</h3>
-  <small class="muted">Le bot reste connecté (muet, sourd) dans un salon vocal. Par défaut : le salon vocal tout en haut du serveur.</small>
-  <div class="grid two">
-    <div class="field"><label>Salon vocal</label>{{ channel_select("voice_channel_id", voice_channels, s.voice_channel_id, "— Le salon vocal du haut —") }}</div>
-  </div>
-  <div class="toggles">{{ toggle("voice_stay", s.voice_stay, "Rester connecté en vocal", "Le bot se reconnecte tout seul s'il est déconnecté ou déplacé.") }}</div>
-</div>
 <div class="card"><h3>🌐 Langues</h3>
   <small class="muted">Chaque ticket a sa propre langue : formulaire, message d'accueil, boutons, notifications, MP, note et transcription sont traduits.
   Avec plusieurs langues, le panel affiche un menu 🌐 qui montre au membre une version du panel traduite et visible de lui seul (Components V2).</small>
