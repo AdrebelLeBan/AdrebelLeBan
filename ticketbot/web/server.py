@@ -149,6 +149,8 @@ def guild_lists(guild: discord.Guild) -> dict:
         "roles": roles,
         "text_channels": sorted(guild.text_channels, key=lambda c: (c.category.position if c.category else -1, c.position)),
         "categories": sorted(guild.categories, key=lambda c: c.position),
+        "voice_channels": sorted([*guild.voice_channels, *guild.stage_channels],
+                                 key=lambda c: (c.category.position if c.category else -1, c.position)),
     }
 
 
@@ -355,6 +357,8 @@ async def settings_save(request, guild):
         "roblox_group_id": form_id(data, "roblox_group_id") or None,
         "log_channel_id": form_id(data, "log_channel_id", guild),
         "transcript_channel_id": form_id(data, "transcript_channel_id", guild),
+        "voice_channel_id": form_id(data, "voice_channel_id", guild),
+        "voice_stay": data.get("voice_stay") == "on",
         "max_open_tickets": form_int(data, "max_open_tickets", 1, 0, 50),
         "channel_name_template": form_str(data, "channel_name_template", 90) or DEFAULT_SETTINGS["channel_name_template"],
         "closed_name_template": form_str(data, "closed_name_template", 90) or DEFAULT_SETTINGS["closed_name_template"],

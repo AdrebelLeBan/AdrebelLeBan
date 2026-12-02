@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 
 import discord
 from discord.ext import commands, tasks
 
-from core import i18n, layouts, notices
+from core import i18n, layouts, notices, voice
 from core.bot import TicketBot
 from core.database import now
 from core.utils import ts
@@ -20,12 +21,14 @@ class Tasks(commands.Cog):
         self.inactivity.start()
         self.archive_cleanup.start()
         self.old_tickets_closing.start()
+        self.voice_presence.start()
 
     async def cog_unload(self):
         self.blacklist_expiry.cancel()
         self.inactivity.cancel()
         self.archive_cleanup.cancel()
         self.old_tickets_closing.cancel()
+        self.voice_presence.cancel()
 
     @tasks.loop(minutes=1)
     async def blacklist_expiry(self):
@@ -38,6 +41,29 @@ class Tasks(commands.Cog):
                 await self.bot.tickets.unblacklist(guild, entry["user_id"], None, "Expiration de la sanction")
             except Exception:  # noqa: BLE001 - never kill the loop
                 log.exception("Blacklist expiry failed for %s", entry["id"])
+
+    @tasks.loop(minutes=1)
+    async def voice_presence(self):
+        """Keeps the bot in its voice channel (reconnects after a disconnection, follows a changed setting)."""
+        for guild in self.bot.guilds:
+            try:
+                await voice.ensure_connected(self.bot, guild)
+            except Exception:  # noqa: BLE001
+                log.exception("Présence vocale impossible")
+
+    @voice_presence.before_loop
+    async def _before_voice(self):
+        await self.bot.wait_until_ready()
+
+    @commands.Cog.listener()
+    async def on_voice_state_update(self, member: discord.Member, before, after):
+        """The bot was disconnected / moved by someone: come back quickly (the loop would take up to a minute)."""
+        if member.id == self.bot.user.id and before.channel and (after.channel is None or after.channel != before.channel):
+            await asyncio.sleep(5)
+            try:
+                await voice.ensure_connected(self.bot, member.guild)
+            except Exception:  # noqa: BLE001
+                log.exception("Reconnexion vocale impossible")
 
     @tasks.loop(minutes=30)
     async def old_tickets_closing(self):

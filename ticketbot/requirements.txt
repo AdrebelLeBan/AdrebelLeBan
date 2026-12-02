@@ -4,5 +4,8 @@ aiohttp>=3.9.0
 aiohttp-jinja2>=1.6
 jinja2>=3.1
 python-dotenv>=1.0.0
+# Présence en salon vocal
+PyNaCl>=1.5.0
+davey>=0.1.0
 # Uniquement pour TRANSLATION_PROVIDER=anthropic
 anthropic>=2.14

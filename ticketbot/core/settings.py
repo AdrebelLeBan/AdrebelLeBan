@@ -40,6 +40,8 @@ DEFAULT_SETTINGS: dict = {
     "max_open_tickets": 1,
     "channel_name_template": "{type}-{number}",
     "closed_name_template": "ferme-{number}",
+    "voice_stay": True,            # the bot stays in a voice channel
+    "voice_channel_id": None,      # None = the voice channel at the very top of the server
     "accent_color": "#5865F2",
     "close_reason_required": False,
     "dm_transcript": True,
