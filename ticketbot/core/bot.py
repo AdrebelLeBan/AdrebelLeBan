@@ -125,7 +125,32 @@ class TicketBot(commands.Bot):
         by_staff = message.author.id != ticket["owner_id"] and isinstance(message.author, discord.Member) \
             and is_staff(message.author, settings, ttype, config.OWNER_IDS)
         await self.db.touch_ticket(message.channel.id, by_staff)
+        if await self._translation_command(message, ticket, settings, by_staff):
+            return
         self.translations.schedule(message, ticket, ttype, settings)
+
+    async def _translation_command(self, message: discord.Message, ticket: dict, settings: dict, by_staff: bool) -> bool:
+        """`!tradoff` / `!tradon` typed by the staff in a ticket: turns the automatic translation off / on for THIS
+        ticket (same switch as /ticket translate). Returns True when the message was such a command."""
+        command = message.content.strip().lower()
+        if command not in ("!tradoff", "!tradon"):
+            return False
+        if not by_staff:
+            return True   # not for members: ignored, and never translated
+        enable = command == "!tradon"
+        if enable and not (self.translations.available and settings.get("translation_enabled")):
+            text = "La traduction automatique n'est pas activée sur ce serveur (dashboard › Paramètres › Traduction)."
+        else:
+            await self.db.update_ticket(ticket["id"], translate=int(enable))
+            await self.db.log(message.guild.id, "translate_on" if enable else "translate_off", message.author.id, ticket["id"])
+            text = ("🌐 Traduction automatique **réactivée** pour ce ticket." if enable
+                    else "🌐 Traduction automatique **désactivée** pour ce ticket. (`!tradon` pour la réactiver)")
+        try:
+            await message.channel.send(view=layouts.notice(text), allowed_mentions=discord.AllowedMentions.none())
+            await message.delete()
+        except discord.HTTPException:
+            pass
+        return True
 
     async def on_message_edit(self, before: discord.Message, after: discord.Message) -> None:
         if after.author.bot or not after.guild or before.content == after.content:

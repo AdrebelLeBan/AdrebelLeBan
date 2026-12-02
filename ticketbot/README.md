@@ -163,6 +163,7 @@ Ensuite, chaque serveur active et règle la traduction dans **Dashboard › Para
 | `/blacklist remove <membre> <raison>` · `info` · `list` | Staff | Lever une sanction, voir l'historique ou la liste |
 | Clic droit → Applications → **Blacklist tickets** | Staff | Blacklist via un modal |
 | `/stats` | Staff | Statistiques |
+| `!tradoff` · `!tradon` | Staff (dans un ticket) | Désactive / réactive la traduction automatique de ce ticket (message simple, pas une commande slash) |
 | `/setup` · `/panel send` · `/dashboard` | Admin | Configuration express, publication d'un panel, lien vers le dashboard |
 
 ## 🗂️ Architecture
