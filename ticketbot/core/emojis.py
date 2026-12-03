@@ -46,10 +46,12 @@ CATALOG = {
     "fev_ticket": "https://cdn3.emoji.gg/emojis/914269-fev-ticket.png",
     "fev_upload": "https://cdn3.emoji.gg/emojis/360191-fev-upload.png",
     "fev_user": "https://cdn3.emoji.gg/emojis/861883-fev-user.png",
+    "robux": "https://cdn3.emoji.gg/emojis/275571-robux.png",   # Robux logo (word « robux » -> this emoji)
 }
 
 MARKUP: dict[str, str] = {}          # name -> "<:name:id>" for the emojis present on the bot
 _TOKEN = re.compile(r":(fev_[a-z0-9_]{1,28}):")
+_ROBUX = re.compile(r"(?<![\w<:])robux(?![\w:>])", re.IGNORECASE)
 
 # Standard emojis the bot writes itself -> the matching custom one (used only once it is imported on the bot).
 UNICODE_MAP = {
@@ -69,6 +71,8 @@ def render(text: str) -> str:
     if ":fev_" in text:   # shortcuts first: the markup produced afterwards must not be scanned again
         text = _TOKEN.sub(lambda m: MARKUP.get(m.group(1), ""), text)
     if MARKUP:
+        if "robux" in MARKUP and "robux" in text.lower():
+            text = _ROBUX.sub(MARKUP["robux"], text)
         for char, name in UNICODE_MAP.items():
             if char in text and name in MARKUP:
                 text = text.replace(char, MARKUP[name])
