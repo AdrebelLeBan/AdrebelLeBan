@@ -60,6 +60,16 @@ class Tasks(commands.Cog):
             if not guild:
                 continue
             settings = await self.bot.db.get_settings(guild.id)
+            if ticket.get("autoclose_off"):      # staff: this ticket is never closed automatically
+                continue
+            if ticket.get("autoclose_at"):       # staff: closing date chosen with /ticket autoclose
+                if now() >= ticket["autoclose_at"]:
+                    try:
+                        await self.bot.tickets.close_ticket(guild, ticket, None, i18n.t(
+                            settings, ticket.get("language"), "auto_close_reason"))
+                    except Exception:  # noqa: BLE001
+                        log.exception("Auto-close failed for ticket %s", ticket["id"])
+                continue
             hours = float(settings.get("inactivity_hours") or 0)
             if hours <= 0:
                 continue

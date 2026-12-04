@@ -8,6 +8,7 @@ from discord.ext import commands
 
 from core import i18n, layouts
 from core.bot import TicketBot
+from core.database import now
 from core.service import PO, BOT_PERMS, TicketError
 from core.utils import human_duration, is_any_staff, is_staff, ts
 
@@ -174,6 +175,35 @@ class Tickets(commands.Cog):
         settings = await self.bot.db.get_settings(interaction.guild_id)
         return [app_commands.Choice(name=i18n.label(c), value=c) for c in settings["languages"]
                 if current.lower() in i18n.label(c).lower()][:25]
+
+    @ticket.command(name="autoclose", description="Changer le temps restant avant la fermeture automatique de ce ticket")
+    @app_commands.describe(heures="Fermer dans N heures à partir de maintenant (0 = ne jamais fermer automatiquement)",
+                           reset="Revenir à la règle par défaut du serveur (Paramètres › Inactivité)")
+    async def autoclose(self, interaction: discord.Interaction, heures: Optional[app_commands.Range[float, 0, 8760]] = None,
+                        reset: bool = False):
+        loaded = await self.s.load_by_channel(interaction, "staff")
+        if not loaded:
+            return
+        ticket, settings, _ = loaded
+        db = self.bot.db
+        if reset:
+            await db.update_ticket(ticket["id"], autoclose_at=None, autoclose_off=0, inactivity_warned=0)
+            return await self.s.reply(interaction, layouts.ok("Ce ticket suit de nouveau la règle d'inactivité du serveur."))
+        if heures is None:
+            raise TicketError("Indique `heures` (0 = jamais) ou `reset: True`.")
+        if heures == 0:
+            await db.update_ticket(ticket["id"], autoclose_at=None, autoclose_off=1, inactivity_warned=0)
+            await db.log(interaction.guild_id, "autoclose_off", interaction.user.id, ticket["id"])
+            return await self.s.reply(interaction, layouts.ok("Ce ticket ne sera **pas** fermé automatiquement."))
+        when_ts = now() + int(heures * 3600)
+        await db.update_ticket(ticket["id"], autoclose_at=when_ts, autoclose_off=0, inactivity_warned=1)
+        await db.log(interaction.guild_id, "autoclose_set", interaction.user.id, ticket["id"], f"{heures} h")
+        await interaction.response.defer(ephemeral=True)
+        await interaction.channel.send(
+            view=layouts.notice(i18n.t(settings, ticket.get("language"), "inactivity_warning",
+                                       user=f"<@{ticket['owner_id']}>", when=ts(when_ts, "R")), layouts.COLOR_WARN),
+            allowed_mentions=discord.AllowedMentions(users=True))
+        await self.s.reply(interaction, layouts.ok(f"Fermeture automatique dans {human_duration(int(heures * 3600))} ({ts(when_ts, 'f')})."))
 
     @ticket.command(name="translate", description="Activer / désactiver la traduction automatique dans ce ticket")
     @app_commands.describe(actif="Traduire automatiquement les messages de ce ticket")

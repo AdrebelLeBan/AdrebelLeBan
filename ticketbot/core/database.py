@@ -148,6 +148,8 @@ MIGRATIONS = [
     ("panels", "translations", "TEXT NOT NULL DEFAULT '{}'"),
     ("tickets", "translate", "INTEGER NOT NULL DEFAULT 1"),
     ("tickets", "roblox", "TEXT NOT NULL DEFAULT '{}'"),
+    ("tickets", "autoclose_at", "INTEGER"),               # closing date set by staff (/ticket autoclose)
+    ("tickets", "autoclose_off", "INTEGER NOT NULL DEFAULT 0"),   # 1 = never closed automatically
 ]
 
 
@@ -320,9 +322,10 @@ class Database:
         ts = now()
         await self.execute(
             "UPDATE tickets SET last_activity = ?, inactivity_warned = 0, "
+            "autoclose_at = CASE WHEN ? THEN autoclose_at ELSE NULL END, "
             "first_response_at = CASE WHEN ? AND first_response_at IS NULL THEN ? ELSE first_response_at END "
             "WHERE channel_id = ? AND status = 'open'",
-            ts, int(by_staff), ts, channel_id,
+            ts, int(by_staff), int(by_staff), ts, channel_id,
         )
 
     # ---------- blacklist ----------
